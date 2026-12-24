@@ -10,6 +10,9 @@ import {
   toPutBody,
   undoFor,
 } from "../load";
+import { DEMO_ACCOUNTS, DEMO_NOW_MS } from "../demo-data";
+import { buildCards, buildSources } from "../engine";
+import { HevyRoutine } from "../types";
 import { ago, plan, session, three } from "./helpers";
 
 const up = () => {
@@ -132,6 +135,54 @@ describe("loading a plan into a routine", () => {
     const { card } = up();
     const text = noteFor({ ...card, signal: { kind: "pain", note: "Shoulder hurts", exerciseTitle: "Bench", area: "shoulder", daysAgo: 2 } }, "kg");
     expect(text).not.toContain("Shoulder");
+  });
+});
+
+// Undo is offered once nothing is left to load, so planning again on top of a
+// loaded routine must not find new changes.
+describe("loading is finished after one go", () => {
+  const routines = DEMO_ACCOUNTS.flatMap((account) =>
+    account.bootstrap.routines.flatMap((routine) =>
+      [true, false].map((ranges) => ({ account, routine, ranges }))
+    )
+  );
+
+  it.each(routines)("$routine.title, rep ranges: $ranges", ({ account, routine, ranges }) => {
+    const { bootstrap, historyByTemplate, templates } = account;
+    const unit = bootstrap.user.weight_unit;
+    const editsFor = (r: HevyRoutine) =>
+      buildCards({
+        source: buildSources([r], [])[0],
+        historyByTemplate,
+        templates,
+        recentWorkouts: bootstrap.recentWorkouts,
+        pinnedNotes: bootstrap.pinnedNotes,
+        configs: {},
+        unit,
+        nowMs: DEMO_NOW_MS,
+      }).flatMap((card) => editFor(card, r, unit, true) ?? []);
+
+    const start = structuredClone(routine);
+    if (!ranges) start.exercises.forEach((e) => e.sets.forEach((s) => (s.rep_range = null)));
+    const loaded = applyLocally(start, editsFor(start), ago(0));
+    expect(editsFor(loaded)).toEqual([]);
+  });
+
+  it("also when the reason changes with the routine", () => {
+    const tens = three({ reps: 10 });
+    const first = plan({ planned: tens, history: session(4, tens), type: "reps_only" });
+    const loaded = applyLocally(
+      first.routine,
+      [editFor(first.card, first.routine, "kg", true)!],
+      ago(0)
+    );
+    const again = plan({
+      planned: loaded.exercises[0].sets.map((s) => ({ reps: s.reps })),
+      history: session(4, tens),
+      type: "reps_only",
+    });
+    expect(again.card.plan.why).not.toBe(first.card.plan.why);
+    expect(editFor(again.card, loaded, "kg", true)).toBeNull();
   });
 });
 

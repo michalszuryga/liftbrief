@@ -91,7 +91,11 @@ export function editFor(
   // range the sets do not show today's reps, so there the note is needed.
   const note = withNote ? noteFor(card, unit) : null;
   const aimHidden = card.plannedSets.some((p) => p.range && p.setIndex >= 0);
-  const wanted = sets.length > 0 || aimHidden || currentNote === note ? note : null;
+  // Loading moves the routine, and with it the reason we give. As long as the
+  // numbers in the note are today's, leave it: otherwise loading never ends.
+  const head = `${LIFTBRIEF_NOTE_PREFIX} ${describeSets(card.plan.sets, unit)}. `;
+  const upToDate = note !== null && sets.length === 0 && currentNote?.startsWith(head);
+  const wanted = upToDate ? currentNote : sets.length > 0 || aimHidden ? note : null;
   const noteChanges = currentNote !== wanted;
   if (sets.length === 0 && !noteChanges) return null;
   return {

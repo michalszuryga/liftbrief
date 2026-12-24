@@ -358,7 +358,20 @@ export function Workspace(props: WorkspaceProps) {
 
       {source && ready && cards.length > 0 && (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
-          <div className="mx-auto max-w-5xl px-5 py-3 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-16 lg:px-8">
+          <div className="mx-auto max-w-5xl px-5 py-3 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-16 lg:px-8">
+            {canUndo && items.length > 0 && (
+              <p className="mb-2 flex max-w-xl items-center justify-between gap-3 text-[15px] lg:col-start-2">
+                You loaded this routine earlier.
+                <button
+                  type="button"
+                  className="link -my-2 py-2 font-medium"
+                  disabled={undoing}
+                  onClick={undo}
+                >
+                  Undo
+                </button>
+              </p>
+            )}
             <div className="flex max-w-xl items-center gap-3 lg:col-start-2">
               {items.length > 0 ? (
                 <button
