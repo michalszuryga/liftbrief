@@ -14,12 +14,15 @@ export function RoutineList({
   choices,
   activeId,
   suggestedId,
+  loadedIds,
   truncated,
   onPick,
 }: {
   choices: RoutineChoice[];
-  activeId: string;
+  activeId: string | null;
   suggestedId: string | null;
+  /** Loaded into Hevy and not changed there since. */
+  loadedIds: string[];
   truncated: boolean;
   onPick: (id: string) => void;
 }) {
@@ -68,7 +71,9 @@ export function RoutineList({
                     {source.title}
                   </span>
                   <span className="shrink-0 text-sm text-muted">
-                    {source.id === suggestedId
+                    {loadedIds.includes(source.id)
+                      ? "Loaded"
+                      : source.id === suggestedId
                       ? "Up next"
                       : lastDone === null
                         ? ""

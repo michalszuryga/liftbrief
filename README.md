@@ -14,7 +14,7 @@ LiftBrief answers it for the whole workout at once and writes the answer where y
 
 ## How it works
 
-1. **Connect with Hevy.** LiftBrief suggests the routine that comes next in your split.
+1. **Connect with Hevy.** Pick a routine. The one that comes next in your split is on top.
 2. **Read the briefing.** What goes up today, what to be careful with because of your own notes, what was better or weaker last time, and your warm-up.
 3. **Check the plan.** Every exercise shows last time next to today, with the changes highlighted and one sentence that says why.
 4. **Tap Load into Hevy.** You see each change first and can leave exercises out. One tap undoes it.

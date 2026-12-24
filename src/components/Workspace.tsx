@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Loader2, RefreshCw } from "lucide-react";
+import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { DEMO_ACCOUNTS, DemoAccount } from "@/lib/demo-data";
@@ -20,7 +20,6 @@ import { BriefingView } from "./BriefingView";
 import { ExerciseCard } from "./ExerciseCard";
 import { LoadItem, LoadResult, LoadSheet } from "./LoadSheet";
 import { RoutineList } from "./RoutineList";
-import { Sheet } from "./Sheet";
 
 interface WorkspaceProps {
   data: BootstrapPayload;
@@ -56,13 +55,21 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/** Marks the history entry of an open plan on phones. */
+const PLAN_STATE = "liftbriefPlan";
+
 export function Workspace(props: WorkspaceProps) {
   const { data, sources, history, historyError, requestHistory, nowMs } = props;
   const unit = data.user.weight_unit;
   const isDemo = props.demoId !== null;
 
   const [pickedId, setPickedId] = useState<string | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  /**
+   * Phones start on the list: a guess at the next routine is easy to load by
+   * mistake. Large screens show list and plan side by side, and the sample
+   * account opens on a plan because that is what it is there to show.
+   */
+  const [listOpen, setListOpen] = useState(!isDemo && sources.length > 1);
   /** Changes on every opening, so the sheet always starts fresh. */
   const [loadSheet, setLoadSheet] = useState<{ open: boolean; run: number }>({
     open: false,
@@ -111,6 +118,13 @@ export function Workspace(props: WorkspaceProps) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  useEffect(() => {
+    // Swiping back from a plan returns to the list instead of leaving the app.
+    const onPop = (e: PopStateEvent) => setListOpen(!e.state?.[PLAN_STATE]);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
   const ready = missing.length === 0;
   const cards = useMemo(
     () =>
@@ -153,7 +167,16 @@ export function Workspace(props: WorkspaceProps) {
 
   function pick(id: string) {
     setPickedId(id);
-    setPickerOpen(false);
+    if (listOpen && !window.matchMedia("(min-width: 1024px)").matches) {
+      window.history.pushState({ ...window.history.state, [PLAN_STATE]: true }, "");
+    }
+    setListOpen(false);
+    window.scrollTo(0, 0);
+  }
+
+  function openList() {
+    if (window.history.state?.[PLAN_STATE]) window.history.back();
+    else setListOpen(true);
     window.scrollTo(0, 0);
   }
 
@@ -190,6 +213,17 @@ export function Workspace(props: WorkspaceProps) {
     setUndoing(false);
     setToast(result.ok ? `${source.title} is back to how it was.` : result.error);
   }
+
+  const routineList = (activeId: string | null) => (
+    <RoutineList
+      choices={choices}
+      activeId={activeId}
+      suggestedId={suggestion?.why ? suggestion.id : null}
+      loadedIds={props.undoIds}
+      truncated={data.routinesTruncated}
+      onPick={pick}
+    />
+  );
 
   return (
     <div className="mx-auto max-w-5xl px-5 lg:px-8">
@@ -261,34 +295,36 @@ export function Workspace(props: WorkspaceProps) {
             <h2 className="pb-1 text-sm text-muted">
               {isNewRoutine ? "Recent workouts" : "Your routines"}
             </h2>
-            <RoutineList
-              choices={choices}
-              activeId={source.id}
-              suggestedId={suggestion?.why ? suggestion.id : null}
-              truncated={data.routinesTruncated}
-              onPick={pick}
-            />
+            {routineList(source.id)}
           </aside>
 
-          <main className="max-w-xl pt-6 pb-36 lg:pt-8">
-            {sources.length > 1 ? (
-              <>
-                <h1 className="lg:hidden">
-                  <button
-                    type="button"
-                    onClick={() => setPickerOpen(true)}
-                    className="cast flex items-center gap-2 text-left text-3xl leading-tight"
-                    aria-label={`${source.title}. Choose another ${isNewRoutine ? "workout" : "routine"}`}
-                  >
-                    {source.title}
-                    <ChevronDown className="size-6 shrink-0" aria-hidden />
-                  </button>
-                </h1>
-                <h1 className="cast hidden text-4xl leading-tight lg:block">{source.title}</h1>
-              </>
-            ) : (
-              <h1 className="cast text-3xl leading-tight lg:text-4xl">{source.title}</h1>
+          {listOpen && (
+            <main className="pt-6 pb-16 lg:hidden">
+              <h1 className="cast pb-3 text-3xl leading-tight">
+                What are you training today?
+              </h1>
+              {isNewRoutine && (
+                <p className="pb-3 text-[15px] text-muted">
+                  You have no saved routines, so these are your recent workouts.
+                </p>
+              )}
+              {routineList(null)}
+            </main>
+          )}
+          <main
+            className={`max-w-xl pt-4 pb-36 lg:pt-8 ${listOpen ? "max-lg:hidden" : ""}`}
+          >
+            {sources.length > 1 && (
+              <button
+                type="button"
+                onClick={openList}
+                className="-ml-1 mb-3 inline-flex items-center gap-1.5 py-2 pr-2 text-[15px] font-medium lg:hidden"
+              >
+                <ArrowLeft className="size-4" aria-hidden />
+                {isNewRoutine ? "All workouts" : "All routines"}
+              </button>
             )}
+            <h1 className="cast text-3xl leading-tight lg:text-4xl">{source.title}</h1>
             {isNewRoutine ? (
               <p className="mt-1 text-[15px] text-muted">
                 You have no saved routines, so this repeats a recent workout.
@@ -357,7 +393,11 @@ export function Workspace(props: WorkspaceProps) {
       )}
 
       {source && ready && cards.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
+        <div
+          className={`fixed inset-x-0 bottom-0 z-10 border-t border-line bg-bg pb-[env(safe-area-inset-bottom)] ${
+            listOpen ? "max-lg:hidden" : ""
+          }`}
+        >
           <div className="mx-auto max-w-5xl px-5 py-3 lg:grid lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-x-16 lg:px-8">
             {canUndo && items.length > 0 && (
               <p className="mb-2 flex max-w-xl items-center justify-between gap-3 text-[15px] lg:col-start-2">
@@ -416,20 +456,6 @@ export function Workspace(props: WorkspaceProps) {
           <p className="max-w-md rounded-lg bg-ink px-4 py-3 text-[15px] text-bg">{toast}</p>
         )}
       </div>
-
-      <Sheet
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        title={isNewRoutine ? "Recent workouts" : "Your routines"}
-      >
-        <RoutineList
-          choices={choices}
-          activeId={source?.id ?? ""}
-          suggestedId={suggestion?.why ? suggestion.id : null}
-          truncated={data.routinesTruncated}
-          onPick={pick}
-        />
-      </Sheet>
 
       {source && (
         <LoadSheet
