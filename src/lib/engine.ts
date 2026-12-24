@@ -20,6 +20,7 @@ import {
   HevyWorkout,
   NoteSignal,
   PastSession,
+  PlanReason,
   PlannedSet,
   RepRange,
   SessionSource,
@@ -57,9 +58,9 @@ const AREA_MUSCLES: Record<BodyArea, string[]> = {
 /** After this many days away, start lighter instead of adding weight. */
 export const LONG_BREAK_DAYS = 28;
 /** Average RPE on the top sets from which we repeat the weight once more. */
-const NEAR_LIMIT_RPE = 9.5;
+export const NEAR_LIMIT_RPE = 9.5;
 /** Same top weight and no extra reps for this many sessions = stuck. */
-const STUCK_SESSIONS = 3;
+export const STUCK_SESSIONS = 3;
 /** A pain note older than this no longer holds the weight back. */
 const PAIN_NOTE_DAYS = 21;
 /** Timed sets this long are cardio, not holds. */
@@ -475,8 +476,9 @@ function lighterPlan(
   input: PlanInput,
   /** After a break nobody should be asked for more reps than last time. */
   capReps: boolean,
+  reason: PlanReason,
   why: (from: string, to: string) => string
-) {
+): ExercisePlan {
   const { ref, planned, ranges, unit, step, kind } = input;
   const rows = alignSets(ref.sets, planned.length);
   const lower = (kg: number) => {
@@ -486,8 +488,9 @@ function lighterPlan(
   };
   const top = topWeight(ref, kind, unit);
   return {
-    action: "lighter" as const,
+    action: "lighter",
     tag: "About 10% lighter",
+    reason,
     why: why(formatWeight(top, unit), formatWeight(lower(top), unit)),
     sets: asTargets(
       rows,
@@ -520,10 +523,11 @@ function planReps(input: PlanInput): ExercisePlan {
   const rows = alignSets(ref.sets, planned.length);
   const top = topSetIndexes(rows, kind, unit);
   const reps = top.map((i) => rows[i].reps ?? 0);
-  const same = (why: string): ExercisePlan => ({
+  const same = (why: string, reason: PlanReason | null = null): ExercisePlan => ({
     action: "repeat",
     tag: "Same as last time",
     why,
+    reason,
     sets: asTargets(rows, rows.map(() => ({})), unit),
   });
 
@@ -545,10 +549,11 @@ function planReps(input: PlanInput): ExercisePlan {
       return lighterPlan(
         input,
         true,
+        "long_break",
         (from, to) => `${gap} Start with ${to} instead of ${from}, then build back up.`
       );
     }
-    return same(`${gap} Match your old numbers before going for more.`);
+    return same(`${gap} Match your old numbers before going for more.`, "long_break");
   }
 
   if (kind === "weight" && convert) {
@@ -562,6 +567,7 @@ function planReps(input: PlanInput): ExercisePlan {
     return {
       action: "start",
       tag: "New rep range",
+      reason: longBreak ? "long_break" : "new_range",
       why: `You last did ${formatWeight(rows[bestIndex].weightKg ?? 0, unit)} × ${
         rows[bestIndex].reps ?? 0
       }${longBreak ? `, ${formatDaysAgo(latest.daysAgo)}` : ""}. For ${goal} reps, about ${formatNumber(target)} ${unit} is a safe start.`,
@@ -576,7 +582,8 @@ function planReps(input: PlanInput): ExercisePlan {
   // Skipped most of the workout: finish it before judging it.
   if (ref.sets.length * 3 < planned.length * 2) {
     return same(
-      `You did ${ref.sets.length} of ${plural(planned.length, "set")} last time. Finish all ${planned.length} before going up.`
+      `You did ${ref.sets.length} of ${plural(planned.length, "set")} last time. Finish all ${planned.length} before going up.`,
+      "unfinished"
     );
   }
 
@@ -588,6 +595,7 @@ function planReps(input: PlanInput): ExercisePlan {
     return {
       action: "add_rep",
       tag: "+1 rep",
+      reason: null,
       why: cleared
         ? `You reached ${Math.min(...reps)} on ${everySet(top.length)}. Keep adding reps, or add weight if it feels easy.`
         : `One more rep than last time: set ${pick + 1} goes from ${from} to ${from + 1}.`,
@@ -597,7 +605,8 @@ function planReps(input: PlanInput): ExercisePlan {
 
   if (cleared && rpes.length > 0 && avg(rpes) >= NEAR_LIMIT_RPE) {
     return same(
-      `You got every rep, but at RPE ${formatNumber(Number(avg(rpes).toFixed(1)))}. Repeat it once more, then go up.`
+      `You got every rep, but at RPE ${formatNumber(Number(avg(rpes).toFixed(1)))}. Repeat it once more, then go up.`,
+      "near_limit"
     );
   }
 
@@ -616,6 +625,7 @@ function planReps(input: PlanInput): ExercisePlan {
     return {
       action: "add_weight",
       tag: kind === "assisted" ? `${stepText} less help` : `+${stepText}`,
+      reason: null,
       why:
         kind === "assisted"
           ? `${did}, so take ${stepText} off the assistance.`
@@ -640,6 +650,7 @@ function planReps(input: PlanInput): ExercisePlan {
     return lighterPlan(
       input,
       false,
+      "stuck",
       (from, to) =>
         `${from} has not moved for ${STUCK_SESSIONS} workouts. Drop to ${to} and build back up.`
     );
@@ -650,6 +661,7 @@ function planReps(input: PlanInput): ExercisePlan {
   return {
     action: "add_rep",
     tag: "+1 rep",
+    reason: null,
     why: `One more rep than last time: set ${pick + 1} goes from ${from} to ${
       from + 1
     }. At ${goal} on ${everySet(top.length)}, the weight goes up.`,
@@ -664,6 +676,7 @@ function planDuration(input: PlanInput): ExercisePlan {
     return {
       action: "repeat",
       tag: "Same as last time",
+      reason: hold ? null : "long_break",
       why:
         hold ??
         `You last did this ${formatDaysAgo(sessions[0].daysAgo)}. Match your old time first.`,
@@ -674,6 +687,7 @@ function planDuration(input: PlanInput): ExercisePlan {
   return {
     action: "add_time",
     tag: `+${add} s`,
+    reason: null,
     why: `Hold each set ${add} seconds longer than last time.`,
     sets: asTargets(
       rows,
@@ -692,6 +706,7 @@ function planFirstTime(
   return {
     action: "start",
     tag: "First time",
+    reason: "first_time",
     why:
       kind === "duration"
         ? "No past sets yet. Hold it as long as your form stays clean."
@@ -975,6 +990,7 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
         plan: {
           action: "unknown" as const,
           tag: "Not loaded",
+          reason: null,
           why: "Hevy did not return your past sets for this one. Nothing will be changed.",
           sets: [],
         },
@@ -1002,6 +1018,7 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
             ? {
                 action: "reference" as const,
                 tag: "",
+                reason: null,
                 why: "No past sets yet. LiftBrief leaves cardio and carries as they are.",
                 sets: [],
               }
@@ -1033,6 +1050,7 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       plan = {
         action: "reference",
         tag: "",
+        reason: null,
         why: "Shown for reference. LiftBrief leaves cardio and carries as they are.",
         sets: [],
       };
@@ -1076,6 +1094,7 @@ function applyCustomWeight(
   return {
     action: "custom",
     tag: "Your pick",
+    reason: null,
     why: `You set ${formatNumber(weight)} ${unit} for today.`,
     sets: plan.sets.map((s, i) => {
       const next = sameWeight(s.weightKg, top, unit) ? weightKg : s.weightKg;
@@ -1106,6 +1125,8 @@ export function summarize(cards: BriefCard[]): string {
   const gain = reps === more ? "an extra rep" : reps === 0 ? "more time" : "an extra rep or more time";
   const hold = count("repeat");
   const lighter = count("lighter");
+  const fresh = cards.filter((c) => c.plan.action === "start");
+  const isNew = fresh.filter((c) => c.plan.reason === "first_time").length;
   const parts: string[] = [];
   // "2 exercises get heavier, 1 stays the same": only the first part names the noun.
   const add = (n: number, one: string, many: string) => {
@@ -1115,6 +1136,9 @@ export function summarize(cards: BriefCard[]): string {
   add(more, `gets ${gain}`, `get ${gain}`);
   add(hold, "stays the same", "stay the same");
   add(lighter, "gets lighter", "get lighter");
+  add(fresh.length - isNew, "changes rep range", "change rep range");
+  add(isNew, "is new", "are new");
+  add(count("custom"), "is your own pick", "are your own pick");
   if (parts.length === 0) return plural(cards.length, "exercise");
   return `${parts.join(", ")}.`;
 }

@@ -1,11 +1,20 @@
-import { matchesSource, newestFirst, summarize } from "./engine";
+import {
+  LONG_BREAK_DAYS,
+  NEAR_LIMIT_RPE,
+  STUCK_SESSIONS,
+  matchesSource,
+  newestFirst,
+  summarize,
+} from "./engine";
 import { cleanNotes, isWarmupNote, mentionsChestPain, quote } from "./notes";
-import { BriefCard, HevyWorkout, SessionSource } from "./types";
+import { BriefCard, HevyWorkout, PlanReason, SessionSource } from "./types";
 import { calendarDaysBetween, formatDaysAgo, formatDuration } from "./units";
 
 /** What to know before the first set. Every line comes from the lifter's own log. */
 export interface Briefing {
   today: string;
+  /** What in the numbers changes the plan: a break, no progress, a near miss. */
+  why: string[];
   careful: string[];
   /** The lifter wrote about chest pain. No app should plan around that. */
   seeDoctor: boolean;
@@ -55,6 +64,63 @@ function carefulLines(cards: BriefCard[], names: (title: string) => string): str
       `${list(elsewhere)}: last time on other equipment. Check the weight on your first set.`
     );
   }
+  return lines;
+}
+
+/** One line per reason, so five exercises after a break do not read as five problems. */
+function whyLines(
+  cards: BriefCard[],
+  names: (title: string) => string,
+  workouts: HevyWorkout[],
+  nowMs: number
+): string[] {
+  const planned = cards.filter((c) => c.plan.sets.length > 0);
+  const because = (reason: PlanReason) => planned.filter((c) => c.plan.reason === reason);
+  const who = (group: BriefCard[]) => {
+    const titles = unique(group.map((c) => names(c.title)));
+    if (titles.length > 1 && group.length === planned.length) return "Every exercise";
+    return titles.length > 3 ? `${titles.length} exercises` : list(titles);
+  };
+  const lines: string[] = [];
+  const say = (group: BriefCard[], text: string) => {
+    if (group.length > 0) lines.push(`${who(group)}: ${text}`);
+  };
+
+  const away = because("long_break");
+  if (away.length > 0) {
+    const newest = newestFirst(workouts)[0];
+    const daysOff = newest ? calendarDaysBetween(Date.parse(newest.start_time), nowMs) : 0;
+    const then = away.some((c) => c.plan.action !== "repeat")
+      ? "Start lighter and build back up."
+      : "Match your old numbers first.";
+    const when = unique(away.map((c) => formatDaysAgo(c.last?.daysAgo ?? LONG_BREAK_DAYS)));
+    if (daysOff >= LONG_BREAK_DAYS) {
+      lines.push(`Your last workout was ${formatDaysAgo(daysOff)}. ${then}`);
+    } else {
+      say(
+        away,
+        `${when.length === 1 ? `last done ${when[0]}` : `not done for ${LONG_BREAK_DAYS / 7} weeks or more`}. ${then}`
+      );
+    }
+  }
+  say(
+    because("stuck"),
+    `same weight and no extra reps for ${STUCK_SESSIONS} workouts. Drop about 10% and build back up.`
+  );
+  say(
+    because("near_limit"),
+    `every rep done, but close to your limit (RPE ${NEAR_LIMIT_RPE} or more). Repeat it once before going up.`
+  );
+  say(because("unfinished"), "sets were missing last time. Finish them all before going up.");
+  say(because("new_range"), "new rep range, so the weight is an estimate from your last sets.");
+  const first = because("first_time");
+  const hasNumbers = (c: BriefCard) =>
+    c.kind !== "weight" || c.plan.sets.some((s) => (s.weightKg ?? 0) > 0);
+  say(first.filter(hasNumbers), "no past sets in Hevy, so the numbers come from your routine.");
+  say(
+    first.filter((c) => !hasNumbers(c)),
+    "no past sets in Hevy. Pick a weight you could lift two more times than asked."
+  );
   return lines;
 }
 
@@ -116,7 +182,9 @@ function lastTime(
   ].filter(Boolean);
   const text = facts.join(", ");
   const line = `${text[0].toUpperCase()}${text.slice(1)}.`;
-  if (!before) return line;
+  // After a break, how that day compared says nothing about today.
+  const daysAgo = calendarDaysBetween(Date.parse(last.start_time), nowMs);
+  if (!before || daysAgo >= LONG_BREAK_DAYS) return line;
 
   const results = cards.map((card) => ({ title: names(card.title), c: compare(card, last, before) }));
   const pick = (c: number) => unique(results.filter((r) => r.c === c).map((r) => r.title));
@@ -151,6 +219,7 @@ export function buildBriefing(params: {
   const names = shortNames(cards);
   return {
     today: summarize(cards),
+    why: whyLines(cards, names, recentWorkouts, nowMs),
     careful: carefulLines(cards, names),
     seeDoctor: cards.some((c) => c.signal && mentionsChestPain(c.signal.note)),
     last: lastTime(source, cards, names, recentWorkouts, nowMs),

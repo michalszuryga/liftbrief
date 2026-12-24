@@ -12,11 +12,11 @@ function Row({ label, warn, children }: { label: string; warn?: boolean; childre
 
 /** The minute before the first set: what goes up, what to watch, how it went. */
 export function BriefingView({ briefing }: { briefing: Briefing }) {
-  const { today, careful, seeDoctor, last, warmup } = briefing;
+  const { today, why, careful, seeDoctor, last, warmup } = briefing;
   return (
     <section aria-label="Briefing" className="mt-4 mb-6">
       <p className="text-lg leading-snug">{today}</p>
-      {(careful.length > 0 || last || warmup.length > 0) && (
+      {(careful.length > 0 || why.length > 0 || last || warmup.length > 0) && (
         <dl className="mt-4 text-[15px] leading-snug">
           {careful.length > 0 && (
             <Row label="Careful" warn>
@@ -28,6 +28,13 @@ export function BriefingView({ briefing }: { briefing: Briefing }) {
                   Chest pain while training is worth showing to a doctor before you push on.
                 </p>
               )}
+            </Row>
+          )}
+          {why.length > 0 && (
+            <Row label="Why">
+              {why.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
             </Row>
           )}
           {last && (

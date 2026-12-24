@@ -199,6 +199,15 @@ export type PlanAction =
   | "reference"
   | "unknown";
 
+/** Why the plan is not simply "a bit more than last time". */
+export type PlanReason =
+  | "long_break"
+  | "stuck"
+  | "near_limit"
+  | "unfinished"
+  | "first_time"
+  | "new_range";
+
 export interface SetTarget {
   weightKg: number | null;
   reps: number | null;
@@ -213,6 +222,8 @@ export interface ExercisePlan {
   tag: string;
   /** One plain sentence that says why. */
   why: string;
+  /** Null when the plan just builds on last time, or a note explains it. */
+  reason: PlanReason | null;
   sets: SetTarget[];
 }
 

@@ -77,7 +77,7 @@ function open(planned: Record<string, S[]>, workouts: HevyWorkout[], notes: Reco
               reps: s.reps,
               distance_meters: null,
               duration_seconds: null,
-              rpe: null,
+              rpe: s.rpe ?? null,
               custom_metric: null,
               set_type: s.type,
             }))
@@ -226,6 +226,87 @@ describe("the size of a jump", () => {
   it("does not ask for a dumbbell that is not on the rack", () => {
     const { sets } = open({ row: tens(26) }, history("row", [26]));
     expect(sets[0][0]).toEqual([28, 10]);
+  });
+});
+
+describe("why, from the numbers alone", () => {
+  const legs = { curl: tens(60), ext: tens(55), row: tens(40) };
+  const done = (weight: number, extra: S = {}) => ({
+    curl: { sets: three({ weight_kg: weight, reps: 9, ...extra }) },
+    ext: { sets: three({ weight_kg: weight, reps: 9, ...extra }) },
+    row: { sets: three({ weight_kg: weight, reps: 9, ...extra }) },
+  });
+
+  it("explains a long break, and does not praise the day before it", () => {
+    const { briefing } = open(legs, [workout(35, done(60)), workout(42, done(55))]);
+    expect(briefing.today).toBe("3 exercises get lighter.");
+    expect(briefing.why).toEqual([
+      "Your last workout was 5 weeks ago. Start lighter and build back up.",
+    ]);
+    expect(briefing.last).toBe("5 weeks ago, 58 min, 9 sets.");
+  });
+
+  it("names the exercise when only that one was away", () => {
+    const { briefing } = open({ curl: tens(60), row: tens(40) }, [
+      workout(3, { row: { sets: tens(40) } }),
+      workout(35, { curl: { sets: tens(60) } }),
+    ]);
+    expect(briefing.why).toEqual([
+      "Seated Leg Curl: last done 5 weeks ago. Start lighter and build back up.",
+    ]);
+  });
+
+  it("says when nothing has moved", () => {
+    const { briefing } = open(legs, [3, 10, 17].map((d) => workout(d, done(60))));
+    expect(briefing.today).toBe("3 exercises get lighter.");
+    expect(briefing.why).toEqual([
+      "Every exercise: same weight and no extra reps for 3 workouts. Drop about 10% and build back up.",
+    ]);
+  });
+
+  it("says when every rep was there but nothing was left", () => {
+    const { briefing } = open({ curl: tens(60), row: tens(40) }, [
+      workout(3, { curl: { sets: three({ weight_kg: 60, reps: 10, rpe: 10 }) }, row: { sets: tens(40) } }),
+    ]);
+    expect(briefing.today).toBe("1 exercise gets heavier, 1 stays the same.");
+    expect(briefing.why).toEqual([
+      "Seated Leg Curl: every rep done, but close to your limit (RPE 9.5 or more). Repeat it once before going up.",
+    ]);
+  });
+
+  it("says when sets were missing", () => {
+    const { briefing } = open({ curl: tens(60) }, [
+      workout(3, { curl: { sets: [{ weight_kg: 60, reps: 10 }] } }),
+    ]);
+    expect(briefing.why).toEqual([
+      "Seated Leg Curl: sets were missing last time. Finish them all before going up.",
+    ]);
+  });
+
+  it("says when a routine is new, with and without numbers in it", () => {
+    const { briefing } = open(legs, []);
+    expect(briefing.today).toBe("3 exercises are new.");
+    expect(briefing.why).toEqual([
+      "Every exercise: no past sets in Hevy, so the numbers come from your routine.",
+    ]);
+    const empty = open({ curl: three({ reps: 10 }), row: tens(40) }, []);
+    expect(empty.briefing.why).toEqual([
+      "Dumbbell Row: no past sets in Hevy, so the numbers come from your routine.",
+      "Seated Leg Curl: no past sets in Hevy. Pick a weight you could lift two more times than asked.",
+    ]);
+  });
+
+  it("stays quiet when the plan just builds on last time", () => {
+    const { briefing } = open({ row: tens(40) }, [workout(3, { row: { sets: tens(40) } })]);
+    expect(briefing.why).toEqual([]);
+  });
+
+  it("does not explain twice what a note already explains", () => {
+    const { briefing } = open({ curl: tens(60) }, [
+      workout(3, { curl: { sets: [{ weight_kg: 50, reps: 6 }], note: KNEE } }),
+    ]);
+    expect(briefing.careful).toHaveLength(1);
+    expect(briefing.why).toEqual([]);
   });
 });
 
