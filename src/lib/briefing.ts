@@ -115,11 +115,15 @@ function whyLines(
   say(because("new_range"), "new rep range, so the weight is an estimate from your last sets.");
   const first = because("first_time");
   const hasNumbers = (c: BriefCard) =>
-    c.kind !== "weight" || c.plan.sets.some((s) => (s.weightKg ?? 0) > 0);
+    c.plan.sets.some((s) => s.weightKg || (c.kind !== "weight" && (s.reps || s.durationSeconds)));
   say(first.filter(hasNumbers), "no past sets in Hevy, so the numbers come from your routine.");
   say(
-    first.filter((c) => !hasNumbers(c)),
+    first.filter((c) => c.kind === "weight" && !hasNumbers(c)),
     "no past sets in Hevy. Pick a weight you could lift two more times than asked."
+  );
+  say(
+    first.filter((c) => c.kind !== "weight" && !hasNumbers(c)),
+    "no past sets in Hevy. Stop while your form is still clean."
   );
   return lines;
 }

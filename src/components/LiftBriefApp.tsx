@@ -76,6 +76,8 @@ export function LiftBriefApp({
   const [customWeights, setCustomWeights] = useState<Record<string, number>>({});
   const [undo, setUndo] = useState<UndoMap>({});
   const [refreshing, setRefreshing] = useState(false);
+  /** Connected, but the first load failed: offer another try, not another sign-in. */
+  const [canRetry, setCanRetry] = useState(false);
   const [nowMs, setNowMs] = useState(DEMO_NOW_MS);
   const loadedAt = useRef(0);
   const started = useRef(false);
@@ -97,6 +99,18 @@ export function LiftBriefApp({
     setView("app");
   }, []);
 
+  const enter = useCallback(async () => {
+    setCanRetry(false);
+    setView("loading");
+    try {
+      await loadAccount();
+    } catch (err) {
+      setError(textOf(err));
+      setCanRetry(!(err instanceof ApiError && err.status === 401));
+      setView("landing");
+    }
+  }, [loadAccount]);
+
   useEffect(() => {
     if (started.current) return;
     started.current = true;
@@ -107,20 +121,16 @@ export function LiftBriefApp({
       setConfigs(readStore<ExerciseConfigMap>(CONFIG_KEY));
       if (!signedIn) return;
       setUndo(readStore<UndoMap>(UNDO_KEY));
-      try {
-        await loadAccount();
-      } catch (err) {
-        setError(textOf(err));
-        setView("landing");
-      }
+      await enter();
     }
     void start();
-  }, [signedIn, loadAccount]);
+  }, [signedIn, enter]);
 
   /** The session is gone: say so on the page that has the Connect button. */
   const signedOut = useCallback((err: unknown) => {
     if (!(err instanceof ApiError) || err.status !== 401) return false;
     setError(err.message);
+    setCanRetry(false);
     setView("landing");
     return true;
   }, []);
@@ -400,6 +410,7 @@ export function LiftBriefApp({
       canConnect={canConnect}
       error={error}
       onDemo={() => openDemo("routines")}
+      onRetry={canRetry ? () => void enter() : null}
     />
   );
 }

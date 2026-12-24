@@ -13,6 +13,7 @@ const TEMPLATES: Record<string, HevyExerciseTemplate> = Object.fromEntries(
       ["ext", "Leg Extension", "machine", "quadriceps"],
       ["row", "Dumbbell Row", "dumbbell", "upper_back"],
       ["push", "Triceps Pushdown", "machine", "triceps"],
+      ["bell", "Kettlebell Swing", "kettlebell", "glutes"],
     ] as const
   ).map(([id, title, equipment, muscle]) => [
     id,
@@ -221,6 +222,11 @@ describe("the size of a jump", () => {
   it("ignores the way back from a light week", () => {
     const { sets } = open({ push: tens(50) }, history("push", [50, 40, 50, 47.5]));
     expect(sets[0][0]).toEqual([52.5, 10]);
+  });
+
+  it("moves kettlebells to the next bell", () => {
+    const { sets } = open({ bell: tens(16) }, history("bell", [16]));
+    expect(sets[0][0]).toEqual([20, 10]);
   });
 
   it("does not ask for a dumbbell that is not on the rack", () => {

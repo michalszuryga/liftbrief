@@ -110,11 +110,11 @@ describe("holding back", () => {
   it("starts about 10% lighter after a long break instead of adding weight", () => {
     const { card } = plan({
       planned: [range(5, 8)],
-      history: session(240, [{ weight_kg: 140, reps: 8 }]),
+      history: session(35, [{ weight_kg: 140, reps: 8 }]),
     });
     expect(card.plan.action).toBe("lighter");
     expect(kg(card)).toEqual([125]);
-    expect(card.plan.why).toContain("8 months ago");
+    expect(card.plan.why).toContain("5 weeks ago");
   });
 
   it("never asks for more reps than last time after a long break", () => {
@@ -371,3 +371,42 @@ describe("sample accounts", () => {
   });
 });
 
+describe("what a careful lifter would object to", () => {
+  const eights = (weight_kg: number, rpe?: number) => three({ weight_kg, reps: 8, ...(rpe ? { rpe } : {}) });
+
+  it("repeats a near-limit weight once, not forever", () => {
+    const once = plan({ planned: eights(50), history: [...session(2, eights(50, 10)), ...session(9, eights(47.5, 9))] });
+    expect(once.card.plan.reason).toBe("near_limit");
+    const twice = plan({ planned: eights(50), history: [...session(2, eights(50, 10)), ...session(9, eights(50, 10))] });
+    expect(kg(twice.card)).toEqual([52.5, 52.5, 52.5]);
+  });
+
+  it("starts lighter the longer the break was", () => {
+    const after = (days: number) => plan({ planned: eights(100), history: session(days, eights(100)) }).card;
+    expect([30, 100, 240].map((d) => kg(after(d))[0])).toEqual([90, 80, 70]);
+    expect(after(240).plan.tag).toBe("About 30% lighter");
+  });
+
+  it("does not keep the old weight when the routine moved from 5 to 12 reps", () => {
+    const { card } = plan({ planned: three({ reps: 12 }), history: session(4, three({ weight_kg: 120, reps: 5 })) });
+    expect(card.plan.reason).toBe("new_range");
+    expect(kg(card)[0]).toBeLessThan(100);
+    expect(reps(card)).toEqual([12, 12, 12]);
+  });
+
+  it("still counts a workout that only fell short of the goal", () => {
+    const { card } = plan({ planned: three({ reps: 12 }), history: session(4, three({ weight_kg: 60, reps: 8 })) });
+    expect(card.plan.action).toBe("add_rep");
+  });
+
+  it("does not claim fewer reps than were done", () => {
+    const { card } = plan({ planned: eights(60), history: session(4, three({ weight_kg: 60, reps: 11 })) });
+    expect(card.plan.why).toBe("You did 8 reps or more on every set, so add 2.5 kg.");
+  });
+
+  it("adds a plate to a weighted pull up, not one kilo", () => {
+    const sets = three({ weight_kg: 10, reps: 6 });
+    const { card } = plan({ planned: sets, history: session(4, sets), type: "bodyweight_reps" });
+    expect(kg(card)).toEqual([12.5, 12.5, 12.5]);
+  });
+});

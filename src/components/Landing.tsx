@@ -30,11 +30,14 @@ export function Landing({
   canConnect,
   error,
   onDemo,
+  onRetry,
 }: {
   loading: boolean;
   canConnect: boolean;
   error: string | null;
   onDemo: () => void;
+  /** Set while the lifter is still connected and only the loading failed. */
+  onRetry: (() => void) | null;
 }) {
   const card = useSampleCard();
 
@@ -72,15 +75,21 @@ export function Landing({
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            {canConnect && (
-              <a href="/api/auth/login" className="btn btn-solid">
-                Connect with Hevy
-              </a>
+            {onRetry ? (
+              <button type="button" onClick={onRetry} className="btn btn-solid">
+                Try again
+              </button>
+            ) : (
+              canConnect && (
+                <a href="/api/auth/login" className="btn btn-solid">
+                  Connect with Hevy
+                </a>
+              )
             )}
             <button
               type="button"
               onClick={onDemo}
-              className={`btn ${canConnect ? "btn-line" : "btn-solid"}`}
+              className={`btn ${canConnect || onRetry ? "btn-line" : "btn-solid"}`}
             >
               Try it with sample data
             </button>

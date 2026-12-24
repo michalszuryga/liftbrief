@@ -15,7 +15,7 @@ LiftBrief answers it for the whole workout at once and writes the answer where y
 ## How it works
 
 1. **Connect with Hevy.** Pick a routine. The one that comes next in your split is on top.
-2. **Read the briefing.** What goes up today, what to be careful with because of your own notes, what was better or weaker last time, and your warm-up.
+2. **Read the briefing.** What goes up or down today and why, what to be careful with because of your own notes, what was better or weaker last time, and your warm-up.
 3. **Check the plan.** Every exercise shows last time next to today, with the changes highlighted and one sentence that says why.
 4. **Tap Load into Hevy.** You see each change first and can leave exercises out. One tap undoes it.
 
@@ -29,14 +29,15 @@ Fixed rules, no AI. The same log always gives the same plan.
 | --- | --- |
 | Every set reached the top of the rep range | One weight step up, back to the bottom of the range |
 | Not there yet | One more rep in total, on your weakest set |
-| All reps done, but at RPE 9.5 or higher | The same again |
+| All reps done, but at RPE 9.5 or higher | The same once more, then up |
 | Your last workout has a note about pain | The same again, and it quotes your note |
 | You noted pain in a body part on another exercise | No increase on exercises that load the same area, until you do them again without a note |
 | You noted a different gym or machine | No increase yet, and it shows what you did on your usual one |
+| You changed the routine to another rep range | An estimate from your last sets, on the safe side |
 | Lighter and fewer reps than usual | Builds on that day instead of jumping back |
 | You cut a sore exercise short | No increase, and it reminds you how many sets you did |
 | Three workouts without progress | About 10% lighter |
-| Four weeks or more since the last time | About 10% lighter |
+| Four weeks or more since the last time | About 10% lighter, 20% after three months, 30% after six |
 | The last session was in another rep range | Uses the last comparable session, or converts carefully |
 | Assisted machines | Less help counts as progress |
 | Fewer than two thirds of the sets done | The same again until you finish them |

@@ -57,6 +57,8 @@ const AREA_MUSCLES: Record<BodyArea, string[]> = {
 
 /** After this many days away, start lighter instead of adding weight. */
 export const LONG_BREAK_DAYS = 28;
+/** Share of the old weight to start with again. The longer away, the lighter. */
+const comebackShare = (daysAgo: number) => (daysAgo >= 180 ? 0.7 : daysAgo >= 84 ? 0.8 : 0.9);
 /** Average RPE on the top sets from which we repeat the weight once more. */
 export const NEAR_LIMIT_RPE = 9.5;
 /** Same top weight and no extra reps for this many sessions = stuck. */
@@ -389,8 +391,9 @@ function pickReference(
 
   const title = sourceTitle.toLowerCase();
   const fits = (s: PastSession) => {
-    if (s.workoutTitle.toLowerCase() === title) return true;
     const reps = avg(topReps(s, kind, unit));
+    // Same workout: short of the goal is normal, half of it means a new goal.
+    if (s.workoutTitle.toLowerCase() === title) return reps * 2 > range.min;
     return reps >= range.min - 2 && reps <= range.max + 3;
   };
   if (fits(latest)) return { ref: latest, skipped: null, convert: false };
@@ -476,6 +479,7 @@ function lighterPlan(
   input: PlanInput,
   /** After a break nobody should be asked for more reps than last time. */
   capReps: boolean,
+  share: number,
   reason: PlanReason,
   why: (from: string, to: string) => string
 ): ExercisePlan {
@@ -483,13 +487,13 @@ function lighterPlan(
   const rows = alignSets(ref.sets, planned.length);
   const lower = (kg: number) => {
     const from = toUnit(kg, unit);
-    const to = floorTo(from * 0.9, step);
+    const to = floorTo(from * share, step);
     return fromUnit(to > 0 && to < from ? to : from, unit);
   };
   const top = topWeight(ref, kind, unit);
   return {
     action: "lighter",
-    tag: "About 10% lighter",
+    tag: `About ${Math.round((1 - share) * 100)}% lighter`,
     reason,
     why: why(formatWeight(top, unit), formatWeight(lower(top), unit)),
     sets: asTargets(
@@ -549,6 +553,7 @@ function planReps(input: PlanInput): ExercisePlan {
       return lighterPlan(
         input,
         true,
+        comebackShare(latest.daysAgo),
         "long_break",
         (from, to) => `${gap} Start with ${to} instead of ${from}, then build back up.`
       );
@@ -563,7 +568,7 @@ function planReps(input: PlanInput): ExercisePlan {
     const bestReps = Math.min(rows[bestIndex].reps ?? 1, 15);
     const goal = ranges[0].max;
     const estimate = (best * (1 + bestReps / 30)) / (1 + (goal + 2) / 30);
-    const target = Math.max(step, floorTo(longBreak ? estimate * 0.9 : estimate, step));
+    const target = Math.max(step, floorTo(longBreak ? estimate * comebackShare(latest.daysAgo) : estimate, step));
     return {
       action: "start",
       tag: "New rep range",
@@ -603,7 +608,14 @@ function planReps(input: PlanInput): ExercisePlan {
     };
   }
 
-  if (cleared && rpes.length > 0 && avg(rpes) >= NEAR_LIMIT_RPE) {
+  // Once is enough: the same weight done in full twice in a row has been earned.
+  const before = sessions[sessions.indexOf(ref) + 1];
+  const repeated =
+    before !== undefined &&
+    sameWeight(topWeight(before, kind, unit), topWeight(ref, kind, unit), unit) &&
+    topReps(before, kind, unit).length >= top.length &&
+    topReps(before, kind, unit).every((r) => r >= Math.max(...top.map((i) => ranges[i].max)));
+  if (cleared && !repeated && rpes.length > 0 && avg(rpes) >= NEAR_LIMIT_RPE) {
     return same(
       `You got every rep, but at RPE ${formatNumber(Number(avg(rpes).toFixed(1)))}. Repeat it once more, then go up.`,
       "near_limit"
@@ -613,7 +625,8 @@ function planReps(input: PlanInput): ExercisePlan {
   if (cleared) {
     const goal = Math.max(...top.map((i) => ranges[i].max));
     const floor = Math.min(...top.map((i) => ranges[i].min));
-    const did = `You did ${goal} reps on ${everySet(top.length)}`;
+    const over = top.some((i) => (rows[i].reps ?? 0) > ranges[i].max);
+    const did = `You did ${goal} reps${over ? " or more" : ""} on ${everySet(top.length)}`;
     const stepText = `${formatNumber(step)} ${unit}`;
     const bump = (kg: number) =>
       fromUnit(
@@ -650,6 +663,7 @@ function planReps(input: PlanInput): ExercisePlan {
     return lighterPlan(
       input,
       false,
+      0.9,
       "stuck",
       (from, to) =>
         `${from} has not moved for ${STUCK_SESSIONS} workouts. Drop to ${to} and build back up.`
@@ -823,10 +837,15 @@ function learnedStep(
   ref: PastSession,
   kind: ExerciseKind,
   unit: WeightUnit,
-  equipment: string | null | undefined
+  equipment: string | null | undefined,
+  /** The lifter moves their own weight too, so what hangs on the belt is no light lift. */
+  bodyweight: boolean
 ): number {
   const top = (s: PastSession) => toUnit(topWeight(s, kind, unit), unit);
-  const fallback = defaultStep(top(ref), unit);
+  const fallback =
+    equipment === "kettlebell" && unit === "kg"
+      ? 4
+      : defaultStep(bodyweight ? Infinity : top(ref), unit);
   if (kind !== "weight") return fallback;
 
   const reps = avg(topReps(ref, kind, unit));
@@ -1032,7 +1051,14 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
         ? { ref: latest, skipped: null, convert: false }
         : pickReference(sessions, rangeShown ?? ranges[0], source.title, kind, unit);
     const step =
-      config.step ?? learnedStep(sessions, ref, kind, unit, template?.equipment);
+      config.step ?? learnedStep(
+        sessions,
+        ref,
+        kind,
+        unit,
+        template?.equipment,
+        kind === "weight" && (template?.type.startsWith("bodyweight") ?? false)
+      );
     const input: PlanInput = {
       kind,
       planned,
