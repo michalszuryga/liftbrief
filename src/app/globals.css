@@ -1,0 +1,146 @@
+@import "tailwindcss";
+
+/*
+ * Colour has one job here: the highlighter marks what is different from last
+ * time. Everything else is ink on chalk, plus the plates in their real colours.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #f1f3f4;
+  --surface: #ffffff;
+  --ink: #14181b;
+  --muted: #56616a;
+  --line: #d3d9dd;
+  --mark: #ffe04a;
+  --warn: #9a3412;
+  --steel: #8b969e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101416;
+    --surface: #1a2023;
+    --ink: #eff2f3;
+    --muted: #a0abb3;
+    --line: #2d363b;
+    --warn: #ffb48a;
+    --steel: #7d8a93;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-mark: var(--mark);
+  --color-warn: var(--warn);
+  --color-steel: var(--steel);
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+    -webkit-text-size-adjust: 100%;
+  }
+  button,
+  a,
+  summary,
+  select {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  summary,
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
+
+@layer components {
+  /* Wide, heavy letters, like the ones cast into plates. */
+  .cast {
+    font-stretch: 116%;
+    font-weight: 750;
+    letter-spacing: -0.012em;
+  }
+  .mark {
+    background: var(--mark);
+    color: #14181b;
+    border-radius: 3px;
+    padding: 1px 5px;
+    margin: 0 -5px;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 0 20px;
+    border-radius: 8px;
+    font-weight: 650;
+    border: 1.5px solid var(--ink);
+    text-align: center;
+  }
+  .btn-solid {
+    background: var(--ink);
+    color: var(--bg);
+  }
+  .btn-solid:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ink) 86%, var(--bg));
+  }
+  .btn-line:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .link {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: var(--steel);
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    max-height: 90dvh;
+    margin: auto auto 0;
+    padding: 0;
+    border-radius: 14px 14px 0 0;
+    background: var(--surface);
+    color: var(--ink);
+    overscroll-behavior: contain;
+  }
+  .sheet[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .sheet::backdrop {
+    background: rgb(10 14 16 / 0.55);
+  }
+  @media (min-width: 640px) {
+    .sheet {
+      margin: auto;
+      border-radius: 14px;
+    }
+  }
+}

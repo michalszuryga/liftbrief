@@ -1,0 +1,89 @@
+# LiftBrief for Hevy
+
+**Your next Hevy workout, already filled in.**
+
+LiftBrief looks at what you lifted last time, works out today's weight and reps for every set, and loads them into your Hevy routine. You open Hevy, start the routine, and the numbers are already there.
+
+![Today's plan for a push day, with the values that changed highlighted](docs/screenshots/2-plan.png)
+
+## The problem
+
+Before every exercise you answer the same question: what should I lift today? Most people scroll back through old workouts, do a bit of maths in their head, and type the numbers in between sets.
+
+LiftBrief answers it for the whole workout at once and writes the answer where you need it.
+
+## How it works
+
+1. **Connect with Hevy.** LiftBrief suggests the routine that comes next in your split.
+2. **Check the plan.** Every exercise shows last time next to today, with the changes highlighted and one sentence that says why.
+3. **Tap Load into Hevy.** You see each change first and can leave exercises out. One tap undoes it.
+
+No routines yet? LiftBrief plans from your recent workouts and can save the result as a new routine.
+
+## How it decides
+
+Fixed rules, no AI. The same log always gives the same plan.
+
+| What it finds in your log | What it suggests |
+| --- | --- |
+| Every set reached the top of the rep range | One weight step up, back to the bottom of the range |
+| Not there yet | One more rep in total, on your weakest set |
+| All reps done, but at RPE 9.5 or higher | The same again |
+| Your last workout has a note about pain | The same again, and it quotes your note |
+| Three workouts without progress | About 10% lighter |
+| Four weeks or more since the last time | About 10% lighter |
+| The last session was in another rep range | Uses the last comparable session, or converts carefully |
+| Assisted machines | Less help counts as progress |
+| Fewer than two thirds of the sets done | The same again until you finish them |
+| Cardio and carries | Shown for reference, never changed |
+
+You can change the weight, rep range and weight step for each exercise.
+
+## What it will not do
+
+- It never writes to Hevy on its own. It writes when you tap Load, Save or Undo.
+- It does not touch warm-ups, drop sets, supersets, rest times, rep ranges or the notes on your exercises.
+- If the routine changed in Hevy after you opened LiftBrief, it stops, reloads and shows you the new version.
+- After writing, it reads the routine back and tells you if anything differs from what it sent.
+
+## Privacy
+
+There is no database and no analytics. The Hevy tokens live in an AES-256-GCM encrypted, `httpOnly` cookie. Workouts pass through the server and are not stored or logged. The in-app privacy page has the details.
+
+## Run it
+
+Needs Node 22 or newer.
+
+```bash
+npm install
+npm run dev
+```
+
+The sample data works without any setup. To connect real accounts:
+
+1. Create an OAuth app at [developers.hevy.com/apps](https://developers.hevy.com/apps) with the scopes `read-workout`, `modify-routine`, `read-exercise` and `read-profile`.
+2. Add the redirect URI `http://localhost:3000/api/auth/callback`, plus `https://<your-domain>/api/auth/callback` for production.
+3. Copy `.env.example` to `.env.local` and fill it in.
+
+```bash
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+## Code map
+
+| Path | What is there |
+| --- | --- |
+| `src/lib/engine.ts` | The rules: past sessions in, today's plan out |
+| `src/lib/load.ts` | Turns a plan into the smallest possible routine edit, and its undo |
+| `src/lib/hevy-client.ts` | Hevy API calls, paging, timeouts, single-flight token refresh |
+| `src/app/api/hevy/*` | Server routes, the only place that sees the tokens |
+| `src/components/*` | The interface |
+
+Hevy's limit of 1,000 requests per 5 minutes is shared by everyone on the same server, so LiftBrief reads only the exercises in the routine you are looking at.
+
+---
+
+Built with the Hevy API. LiftBrief is an independent companion app, not affiliated with or endorsed by Hevy.

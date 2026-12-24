@@ -1,0 +1,106 @@
+"use client";
+
+import { Loader2 } from "lucide-react";
+import Link from "next/link";
+import { useMemo } from "react";
+import { DEMO_NOW_MS, getDemoAccount } from "@/lib/demo-data";
+import { buildCards, buildSources } from "@/lib/engine";
+import { ExerciseCard } from "./ExerciseCard";
+
+/** The real card with sample data, so the page cannot promise more than the app does. */
+function useSampleCard() {
+  return useMemo(() => {
+    const demo = getDemoAccount("routines");
+    const source = buildSources(demo.bootstrap.routines, [])[0];
+    return buildCards({
+      source,
+      historyByTemplate: demo.historyByTemplate,
+      templates: demo.templates,
+      recentWorkouts: [],
+      pinnedNotes: [],
+      configs: {},
+      unit: "kg",
+      nowMs: DEMO_NOW_MS,
+    })[0];
+  }, []);
+}
+
+export function Landing({
+  loading,
+  canConnect,
+  error,
+  onDemo,
+}: {
+  loading: boolean;
+  canConnect: boolean;
+  error: string | null;
+  onDemo: () => void;
+}) {
+  const card = useSampleCard();
+
+  if (loading) {
+    return (
+      <main className="flex min-h-dvh items-center justify-center gap-3 px-5 text-muted">
+        <Loader2 className="size-5 animate-spin" aria-hidden />
+        <p role="status">Reading your Hevy workouts</p>
+      </main>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-5xl flex-col px-5 lg:px-8">
+      <header className="flex items-center justify-between py-5">
+        <span className="cast text-lg">LiftBrief</span>
+        <Link href="/privacy" className="link text-sm">
+          Privacy
+        </Link>
+      </header>
+
+      <main className="grid flex-1 items-center gap-10 pt-6 pb-12 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+        <div>
+          {error && (
+            <p role="alert" className="mb-6 font-medium text-warn">
+              {error}
+            </p>
+          )}
+          <h1 className="cast text-[2.15rem] leading-[1.06] text-balance sm:text-5xl lg:text-[3.4rem]">
+            Your next Hevy workout, already filled in
+          </h1>
+          <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-muted">
+            LiftBrief looks at what you lifted last time, works out today&apos;s weight and
+            reps for every set, and loads them into your routine. Open Hevy and start.
+          </p>
+
+          <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+            {canConnect && (
+              <a href="/api/auth/login" className="btn btn-solid">
+                Connect with Hevy
+              </a>
+            )}
+            <button
+              type="button"
+              onClick={onDemo}
+              className={`btn ${canConnect ? "btn-line" : "btn-solid"}`}
+            >
+              Try it with sample data
+            </button>
+          </div>
+          <p className="mt-5 max-w-[34rem] text-sm leading-relaxed text-muted">
+            LiftBrief asks to read your workouts, exercises and units, and to edit
+            routines. It changes a routine only when you tap Load, and you can undo it.
+            Free, no extra account.
+          </p>
+        </div>
+
+        <div className="rounded-xl bg-surface px-5 [&>section]:border-t-0">
+          <ExerciseCard card={card} unit="kg" distanceUnit="kilometers" />
+        </div>
+      </main>
+
+      <footer className="border-t border-line py-5 text-sm text-muted">
+        Built with the Hevy API. An independent companion app, not affiliated with or
+        endorsed by Hevy.
+      </footer>
+    </div>
+  );
+}
