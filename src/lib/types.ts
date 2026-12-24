@@ -216,6 +216,30 @@ export interface ExercisePlan {
   sets: SetTarget[];
 }
 
+/** Parts of the body a lifter complains about in a note. */
+export type BodyArea =
+  | "knee"
+  | "shoulder"
+  | "elbow"
+  | "wrist"
+  | "lower back"
+  | "upper back"
+  | "neck"
+  | "hip"
+  | "chest"
+  | "ankle";
+
+/** Something the lifter wrote that should hold today's numbers back. */
+export interface NoteSignal {
+  /** pain = on this exercise, area = same body part elsewhere, gym = other equipment. */
+  kind: "pain" | "area" | "gym";
+  note: string;
+  /** Exercise the note was written on. Null for a note on the whole workout. */
+  exerciseTitle: string | null;
+  area: BodyArea | null;
+  daysAgo: number;
+}
+
 export interface BriefCard {
   key: string;
   position: number;
@@ -236,7 +260,8 @@ export interface BriefCard {
   /** Newer session that was ignored because it used a different rep range. */
   skipped: PastSession | null;
   plan: ExercisePlan;
-  painNote: string | null;
+  /** Why the lifter's own words hold this one back, if they do. */
+  signal: NoteSignal | null;
   setupNotes: string[];
 }
 

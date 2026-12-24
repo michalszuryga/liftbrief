@@ -18,6 +18,7 @@ export function Sheet({
   footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
 
   useEffect(() => {
@@ -25,7 +26,9 @@ export function Sheet({
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
-  }, [open]);
+    // Start on the title. Otherwise the browser puts a focus ring on Close.
+    if (open) heading.current?.focus();
+  }, [open, title]);
 
   return (
     <dialog
@@ -40,7 +43,12 @@ export function Sheet({
       {open && (
         <>
           <div className="flex items-start justify-between gap-4 px-5 pt-5 pb-3">
-            <h2 id={titleId} className="cast text-xl leading-tight">
+            <h2
+              id={titleId}
+              ref={heading}
+              tabIndex={-1}
+              className="cast text-xl leading-tight outline-none"
+            >
               {title}
             </h2>
             <button

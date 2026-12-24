@@ -4,7 +4,8 @@ import { ChevronDown, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { DEMO_ACCOUNTS, DemoAccount } from "@/lib/demo-data";
-import { buildCards, lastDoneDaysAgo, suggestNext, summarize } from "@/lib/engine";
+import { buildBriefing } from "@/lib/briefing";
+import { buildCards, lastDoneDaysAgo, suggestNext } from "@/lib/engine";
 import { buildShareText } from "@/lib/export";
 import { editFor } from "@/lib/load";
 import {
@@ -15,6 +16,7 @@ import {
   HistoryResponse,
   SessionSource,
 } from "@/lib/types";
+import { BriefingView } from "./BriefingView";
 import { ExerciseCard } from "./ExerciseCard";
 import { LoadItem, LoadResult, LoadSheet } from "./LoadSheet";
 import { RoutineList } from "./RoutineList";
@@ -300,7 +302,14 @@ export function Workspace(props: WorkspaceProps) {
 
             {ready ? (
               <>
-                <p className="mt-4 mb-6 text-lg leading-snug">{summarize(cards)}</p>
+                <BriefingView
+                  briefing={buildBriefing({
+                    source,
+                    cards,
+                    recentWorkouts: data.recentWorkouts,
+                    nowMs,
+                  })}
+                />
                 {failedHere.length > 0 && (
                   <p className="mb-6 text-[15px]">
                     Hevy did not return history for {failedHere.length} of these.{" "}
@@ -364,7 +373,7 @@ export function Workspace(props: WorkspaceProps) {
                 </button>
               ) : (
                 <p className="flex-1 leading-snug">
-                  <strong>Loaded.</strong> Start it in Hevy.
+                  <strong>{canUndo ? "Loaded." : "Hevy already has this."}</strong> Start it there.
                 </p>
               )}
               {canUndo && items.length === 0 && (
@@ -416,6 +425,7 @@ export function Workspace(props: WorkspaceProps) {
           onClose={() => setLoadSheet((s) => ({ ...s, open: false }))}
           title={source.title}
           items={items.length > 0 ? items : frozen}
+          unchanged={cards.length - items.length}
           unit={unit}
           isDemo={isDemo}
           isNewRoutine={Boolean(isNewRoutine)}

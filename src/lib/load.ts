@@ -41,7 +41,7 @@ export function describeSets(sets: SetLike[], unit: WeightUnit): string {
  * routines can be shared, so we never copy the lifter's words into them.
  */
 export function noteFor(card: BriefCard, unit: WeightUnit): string {
-  const why = card.painNote ? "Same as last time." : card.plan.why;
+  const why = card.signal ? `${card.plan.tag}.` : card.plan.why;
   return `${LIFTBRIEF_NOTE_PREFIX} ${describeSets(card.plan.sets, unit)}. ${why}`;
 }
 
@@ -87,7 +87,11 @@ export function editFor(
   const current = ordered(routine.exercises)[card.position];
   const currentNote =
     routineNotes(current).find((n) => isLiftBriefNote(n)) ?? null;
-  const wanted = withNote ? noteFor(card, unit) : null;
+  // A note on an exercise that stays as it is would only be clutter. With a rep
+  // range the sets do not show today's reps, so there the note is needed.
+  const note = withNote ? noteFor(card, unit) : null;
+  const aimHidden = card.plannedSets.some((p) => p.range && p.setIndex >= 0);
+  const wanted = sets.length > 0 || aimHidden || currentNote === note ? note : null;
   const noteChanges = currentNote !== wanted;
   if (sets.length === 0 && !noteChanges) return null;
   return {

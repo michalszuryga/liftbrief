@@ -28,29 +28,32 @@ const iso = (daysAgo: number, hour = 14) => {
   return d.toISOString();
 };
 
-type Exercise = { id: string; title: string; type: string; equipment: string };
+type Exercise = Pick<
+  HevyExerciseTemplate,
+  "id" | "title" | "type" | "equipment" | "primary_muscle_group"
+>;
 /** weight (in the account's unit), reps, optional RPE */
 type SetSpec = [weight: number | null, reps: number | null, rpe?: number];
 
 const EX = {
-  bench: { id: "bench", title: "Bench Press (Barbell)", type: "weight_reps", equipment: "barbell" },
-  ohp: { id: "ohp", title: "Overhead Press (Barbell)", type: "weight_reps", equipment: "barbell" },
-  incline: { id: "incline", title: "Incline Bench Press (Dumbbell)", type: "weight_reps", equipment: "dumbbell" },
-  raise: { id: "raise", title: "Lateral Raise (Cable)", type: "weight_reps", equipment: "machine" },
-  pushdown: { id: "pushdown", title: "Triceps Rope Pushdown", type: "weight_reps", equipment: "machine" },
-  pulldown: { id: "pulldown", title: "Lat Pulldown (Cable)", type: "weight_reps", equipment: "machine" },
-  row: { id: "row", title: "Chest Supported Row", type: "weight_reps", equipment: "machine" },
-  squat: { id: "squat", title: "Squat (Barbell)", type: "weight_reps", equipment: "barbell" },
-  rdl: { id: "rdl", title: "Romanian Deadlift (Barbell)", type: "weight_reps", equipment: "barbell" },
-  run: { id: "run", title: "Treadmill", type: "distance_duration", equipment: "machine" },
-  pullup: { id: "pullup", title: "Pull Up", type: "reps_only", equipment: "none" },
-  dip: { id: "dip", title: "Triceps Dip (Assisted)", type: "bodyweight_assisted_reps", equipment: "machine" },
-  dbraise: { id: "dbraise", title: "Lateral Raise (Dumbbell)", type: "weight_reps", equipment: "dumbbell" },
-  plank: { id: "plank", title: "Plank", type: "duration", equipment: "none" },
-  dbbench: { id: "dbbench", title: "Bench Press (Dumbbell)", type: "weight_reps", equipment: "dumbbell" },
-  curl: { id: "curl", title: "Hammer Curl (Dumbbell)", type: "weight_reps", equipment: "dumbbell" },
-  cablerow: { id: "cablerow", title: "Seated Cable Row", type: "weight_reps", equipment: "machine" },
-  dbohp: { id: "dbohp", title: "Shoulder Press (Dumbbell)", type: "weight_reps", equipment: "dumbbell" },
+  bench: { id: "bench", title: "Bench Press (Barbell)", type: "weight_reps", equipment: "barbell", primary_muscle_group: "chest" },
+  ohp: { id: "ohp", title: "Overhead Press (Barbell)", type: "weight_reps", equipment: "barbell", primary_muscle_group: "shoulders" },
+  incline: { id: "incline", title: "Incline Bench Press (Dumbbell)", type: "weight_reps", equipment: "dumbbell", primary_muscle_group: "chest" },
+  raise: { id: "raise", title: "Lateral Raise (Cable)", type: "weight_reps", equipment: "machine", primary_muscle_group: "shoulders" },
+  pushdown: { id: "pushdown", title: "Triceps Rope Pushdown", type: "weight_reps", equipment: "machine", primary_muscle_group: "triceps" },
+  pulldown: { id: "pulldown", title: "Lat Pulldown (Cable)", type: "weight_reps", equipment: "machine", primary_muscle_group: "lats" },
+  row: { id: "row", title: "Chest Supported Row", type: "weight_reps", equipment: "machine", primary_muscle_group: "upper_back" },
+  squat: { id: "squat", title: "Squat (Barbell)", type: "weight_reps", equipment: "barbell", primary_muscle_group: "quadriceps" },
+  rdl: { id: "rdl", title: "Romanian Deadlift (Barbell)", type: "weight_reps", equipment: "barbell", primary_muscle_group: "hamstrings" },
+  run: { id: "run", title: "Treadmill", type: "distance_duration", equipment: "machine", primary_muscle_group: "cardio" },
+  pullup: { id: "pullup", title: "Pull Up", type: "reps_only", equipment: "none", primary_muscle_group: "lats" },
+  dip: { id: "dip", title: "Triceps Dip (Assisted)", type: "bodyweight_assisted_reps", equipment: "machine", primary_muscle_group: "triceps" },
+  dbraise: { id: "dbraise", title: "Lateral Raise (Dumbbell)", type: "weight_reps", equipment: "dumbbell", primary_muscle_group: "shoulders" },
+  plank: { id: "plank", title: "Plank", type: "duration", equipment: "none", primary_muscle_group: "abdominals" },
+  dbbench: { id: "dbbench", title: "Bench Press (Dumbbell)", type: "weight_reps", equipment: "dumbbell", primary_muscle_group: "chest" },
+  curl: { id: "curl", title: "Hammer Curl (Dumbbell)", type: "weight_reps", equipment: "dumbbell", primary_muscle_group: "biceps" },
+  cablerow: { id: "cablerow", title: "Seated Cable Row", type: "weight_reps", equipment: "machine", primary_muscle_group: "upper_back" },
+  dbohp: { id: "dbohp", title: "Shoulder Press (Dumbbell)", type: "weight_reps", equipment: "dumbbell", primary_muscle_group: "shoulders" },
 } satisfies Record<string, Exercise>;
 
 const toKg = (w: number | null, unit: WeightUnit) =>
@@ -216,11 +219,12 @@ const pin = (ex: Exercise, content: string): HevyPinnedNote => ({
 
 // ---------------------------------------------------------------------------
 // 1. Push / lower / upper split. Bench went up in Upper B, the press was heavy
-//    there, and a shoulder note holds the incline press back.
+//    there, and a shoulder note holds back the incline press and the lateral
+//    raise, but not the two presses that felt fine since.
 // ---------------------------------------------------------------------------
 const kgRoutines = [
   routine("kg", "push-a", "Push Day A", [
-    { ex: EX.bench, rest: 180, range: [6, 8], warmup: [[60, 8]], sets: [[90, 8], [90, 8], [90, 8]] },
+    { ex: EX.bench, rest: 180, range: [6, 8], warmup: [[60, 8]], sets: [[90, 8], [90, 8], [90, 8]], note: "Warm-up: 5 min bike, band pull-aparts 2 × 15." },
     { ex: EX.ohp, rest: 150, range: [8, 10], sets: [[42.5, 9], [42.5, 9], [42.5, 9]] },
     { ex: EX.incline, rest: 120, sets: [[30, 10], [30, 10], [30, 10]] },
     { ex: EX.raise, rest: 75, range: [12, 15], sets: [[10, 12], [10, 12], [10, 12]] },
@@ -254,7 +258,7 @@ const kgWorkouts = [
   workout("kg", "w3", "Push Day A", "push-a", 7, [
     { ex: EX.bench, warmup: [[60, 8]], sets: [[90, 8], [90, 8], [90, 7]] },
     { ex: EX.ohp, sets: [[42.5, 10], [42.5, 9], [42.5, 9]] },
-    { ex: EX.incline, sets: [[32.5, 10], [32.5, 10], [32.5, 10]], note: "Right shoulder felt tight on the last set." },
+    { ex: EX.incline, sets: [[32.5, 10], [32.5, 10], [32.5, 10]], note: "Right shoulder hurt a bit on the last set." },
     { ex: EX.raise, sets: [[10, 14], [10, 13], [10, 13]] },
     { ex: EX.pushdown, sets: [[27.5, 12], [27.5, 12], [27.5, 11]] },
   ]),

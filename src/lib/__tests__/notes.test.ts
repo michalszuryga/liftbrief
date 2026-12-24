@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { cleanNotes, mentionsPain } from "../notes";
+import {
+  cleanNotes,
+  isWarmupNote,
+  mentionsChestPain,
+  mentionsOtherGym,
+  mentionsPain,
+  painArea,
+} from "../notes";
 
 describe("mentionsPain", () => {
   it.each([
@@ -10,6 +17,8 @@ describe("mentionsPain", () => {
     "Lower back is sore",
     "Dolor en el hombro",
     "Trochę boli bark",
+    "Ból łokcia przy opuszczaniu",
+    "Bolały mnie plecy",
   ])("flags %s", (note) => expect(mentionsPain(note)).toBe(true));
 
   it.each([
@@ -17,12 +26,53 @@ describe("mentionsPain", () => {
     "Reached 8 reps, felt great",
     "No pain today",
     "Pain free!",
+    "No right knee pain today",
     "Shoulder didn't hurt at all",
     "Don't skip the pause",
     "Seat height 4, elbows tucked",
     "Pinky on the rings",
     "Failed the last rep",
+    "Nic nie bolało, bez bólu",
   ])("leaves %s alone", (note) => expect(mentionsPain(note)).toBe(false));
+});
+
+describe("painArea", () => {
+  it.each([
+    ["Kneecap hurts going down", "knee"],
+    ["Kłucie w kolanie", "knee"],
+    ["Lower back hurts", "lower back"],
+    ["Bolało w krzyżu", "lower back"],
+    ["Elbow pain on the way down", "elbow"],
+    ["Dolor en el hombro", "shoulder"],
+    ["Pec pain at the bottom", "chest"],
+  ])("%s", (note, area) => expect(painArea(note)).toBe(area));
+
+  it.each(["Knees out, chest up", "Chest sore from Monday", "Right shoulder felt tight", "It hurts"])(
+    "nothing for: %s",
+    (note) => expect(painArea(note)).toBeNull()
+  );
+});
+
+it("tells chest pain from a sore chest", () => {
+  expect(mentionsChestPain("Slight chest pain on set 3")).toBe(true);
+  expect(mentionsChestPain("Ból w klatce piersiowej")).toBe(true);
+  expect(mentionsChestPain("Chest sore, no pain")).toBe(false);
+  expect(mentionsChestPain("No chest pain this time")).toBe(false);
+});
+
+it("spots other equipment", () => {
+  for (const n of ["Different gym", "hotel gym, light", "Inna siłownia", "wyjazdowa siłownia", "nowa maszyna"]) {
+    expect(mentionsOtherGym(n), n).toBe(true);
+  }
+  for (const n of ["Machine seat 4", "Gym was full", "Another rep next time"]) {
+    expect(mentionsOtherGym(n), n).toBe(false);
+  }
+});
+
+it("spots a warm-up note by how it starts", () => {
+  expect(isWarmupNote("Warm-up: bike 5 min")).toBe(true);
+  expect(isWarmupNote("Rozgrzewka 2x10")).toBe(true);
+  expect(isWarmupNote("Better warm-up next time")).toBe(false);
 });
 
 it("drops LiftBrief's own notes and duplicates", () => {

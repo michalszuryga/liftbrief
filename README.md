@@ -15,8 +15,9 @@ LiftBrief answers it for the whole workout at once and writes the answer where y
 ## How it works
 
 1. **Connect with Hevy.** LiftBrief suggests the routine that comes next in your split.
-2. **Check the plan.** Every exercise shows last time next to today, with the changes highlighted and one sentence that says why.
-3. **Tap Load into Hevy.** You see each change first and can leave exercises out. One tap undoes it.
+2. **Read the briefing.** What goes up today, what to be careful with because of your own notes, what was better or weaker last time, and your warm-up.
+3. **Check the plan.** Every exercise shows last time next to today, with the changes highlighted and one sentence that says why.
+4. **Tap Load into Hevy.** You see each change first and can leave exercises out. One tap undoes it.
 
 No routines yet? LiftBrief plans from your recent workouts and can save the result as a new routine.
 
@@ -30,12 +31,18 @@ Fixed rules, no AI. The same log always gives the same plan.
 | Not there yet | One more rep in total, on your weakest set |
 | All reps done, but at RPE 9.5 or higher | The same again |
 | Your last workout has a note about pain | The same again, and it quotes your note |
+| You noted pain in a body part on another exercise | No increase on exercises that load the same area, until you do them again without a note |
+| You noted a different gym or machine | No increase yet, and it shows what you did on your usual one |
+| Lighter and fewer reps than usual | Builds on that day instead of jumping back |
+| You cut a sore exercise short | No increase, and it reminds you how many sets you did |
 | Three workouts without progress | About 10% lighter |
 | Four weeks or more since the last time | About 10% lighter |
 | The last session was in another rep range | Uses the last comparable session, or converts carefully |
 | Assisted machines | Less help counts as progress |
 | Fewer than two thirds of the sets done | The same again until you finish them |
 | Cardio and carries | Shown for reference, never changed |
+
+The weight step follows the jumps you have made before on that exercise. Notes are read in English, Polish and Spanish, by word lists, so an unusual phrase can be missed.
 
 You can change the weight, rep range and weight step for each exercise.
 
@@ -77,6 +84,7 @@ npm run build
 | Path | What is there |
 | --- | --- |
 | `src/lib/engine.ts` | The rules: past sessions in, today's plan out |
+| `src/lib/notes.ts`, `src/lib/briefing.ts` | Reads the lifter's notes and writes the briefing |
 | `src/lib/load.ts` | Turns a plan into the smallest possible routine edit, and its undo |
 | `src/lib/hevy-client.ts` | Hevy API calls, paging, timeouts, single-flight token refresh |
 | `src/app/api/hevy/*` | Server routes, the only place that sees the tokens |

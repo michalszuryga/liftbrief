@@ -92,7 +92,7 @@ export function ExerciseCard({
         )}
       </div>
       {meta.length > 0 && <p className="mt-0.5 text-sm text-muted">{meta.join(" · ")}</p>}
-      <p className={`mt-2 text-[15px] leading-snug ${card.painNote ? "font-medium text-warn" : ""}`}>
+      <p className={`mt-2 text-[15px] leading-snug ${card.signal && card.signal.kind !== "gym" ? "font-medium text-warn" : ""}`}>
         {plan.why}
       </p>
 

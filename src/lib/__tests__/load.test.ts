@@ -96,6 +96,33 @@ describe("loading a plan into a routine", () => {
     expect(sameRoutine(sent, broken)).toBe(false);
   });
 
+  it("leaves an exercise alone when the routine already says it", () => {
+    const pain = {
+      kind: "pain" as const, note: "Knee hurts", exerciseTitle: "Bench", area: "knee" as const, daysAgo: 3,
+    };
+    const { card, routine } = plan({
+      planned: three({ weight_kg: 90, reps: 8 }),
+      history: session(3, three({ weight_kg: 90, reps: 8, rpe: 10 })),
+    });
+    expect(card.plan.action).toBe("repeat");
+    expect(editFor({ ...card, signal: pain }, routine, "kg", true)).toBeNull();
+
+    // A note from last week would now be wrong, so it goes.
+    routine.exercises[0].pinned_notes = [
+      { id: "l", content: "[LiftBrief] 85 kg × 8, 8, 8. Old.", created_at: ago(7) },
+    ];
+    expect(editFor(card, routine, "kg", true)).toEqual({
+      position: 0, templateId: "t1", sets: [], note: null,
+    });
+  });
+
+  it("stays quiet right after loading", () => {
+    const { card, routine } = up();
+    const loaded = applyLocally(routine, [editFor(card, routine, "kg", true)!], ago(0));
+    const now = { ...card, plannedSets: card.plannedSets.map((p) => ({ ...p, weightKg: 95 })) };
+    expect(editFor(now, loaded, "kg", true)).toBeNull();
+  });
+
   it("does nothing without past sets", () => {
     const { card, routine } = plan({ planned: three({ weight_kg: 50, reps: 10 }), history: [] });
     expect(editFor(card, routine, "kg", true)).toBeNull();
@@ -103,7 +130,7 @@ describe("loading a plan into a routine", () => {
 
   it("keeps pain notes out of the routine, which can be shared", () => {
     const { card } = up();
-    const text = noteFor({ ...card, painNote: "Shoulder hurts" }, "kg");
+    const text = noteFor({ ...card, signal: { kind: "pain", note: "Shoulder hurts", exerciseTitle: "Bench", area: "shoulder", daysAgo: 2 } }, "kg");
     expect(text).not.toContain("Shoulder");
   });
 });

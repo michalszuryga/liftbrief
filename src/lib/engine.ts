@@ -1,5 +1,13 @@
-import { cleanNotes, mentionsPain, quote } from "./notes";
 import {
+  cleanNotes,
+  isWarmupNote,
+  mentionsOtherGym,
+  mentionsPain,
+  painArea,
+  quote,
+} from "./notes";
+import {
+  BodyArea,
   BriefCard,
   ExerciseConfigMap,
   ExerciseKind,
@@ -10,6 +18,7 @@ import {
   HevyPinnedNote,
   HevyRoutine,
   HevyWorkout,
+  NoteSignal,
   PastSession,
   PlannedSet,
   RepRange,
@@ -30,6 +39,20 @@ import {
   sameWeight,
   toUnit,
 } from "./units";
+
+/** Muscles that load a sore body part. Hevy names one main muscle per exercise. */
+const AREA_MUSCLES: Record<BodyArea, string[]> = {
+  knee: ["quadriceps", "hamstrings", "glutes", "calves"],
+  shoulder: ["shoulders", "chest"],
+  elbow: ["biceps", "triceps", "forearms"],
+  wrist: ["forearms", "biceps", "triceps"],
+  "lower back": ["lower_back", "hamstrings", "glutes", "quadriceps"],
+  "upper back": ["upper_back", "lats", "traps"],
+  neck: ["neck", "traps", "shoulders"],
+  hip: ["glutes", "quadriceps", "hamstrings", "adductors", "abductors"],
+  chest: ["chest", "shoulders"],
+  ankle: ["calves", "quadriceps"],
+};
 
 /** After this many days away, start lighter instead of adding weight. */
 export const LONG_BREAK_DAYS = 28;
@@ -152,13 +175,13 @@ export function buildSources(
   return sources;
 }
 
-function newestFirst(workouts: HevyWorkout[]): HevyWorkout[] {
+export function newestFirst(workouts: HevyWorkout[]): HevyWorkout[] {
   return [...workouts].sort(
     (a, b) => Date.parse(b.start_time) - Date.parse(a.start_time)
   );
 }
 
-const matchesSource = (w: HevyWorkout, s: SessionSource) =>
+export const matchesSource = (w: HevyWorkout, s: SessionSource) =>
   s.kind === "routine" && w.routine_id
     ? w.routine_id === s.id
     : w.title.trim().toLowerCase() === s.title.toLowerCase();
@@ -349,6 +372,9 @@ export function resolveRanges(
 /**
  * Heavy fives on Monday say little about sets of twelve on Thursday. Use the
  * latest session that trained the same rep range, wherever it was logged.
+ *
+ * Another rep range means a trade: heavier for fewer reps, or lighter for more.
+ * Lighter AND fewer is a bad day or a sore knee, and that is where to start from.
  */
 function pickReference(
   sessions: PastSession[],
@@ -368,7 +394,13 @@ function pickReference(
   };
   if (fits(latest)) return { ref: latest, skipped: null, convert: false };
   const match = sessions.find((s) => s.daysAgo <= 60 && fits(s));
-  if (match) return { ref: match, skipped: latest, convert: false };
+  if (match) {
+    const heavier = topWeight(latest, kind, unit) - topWeight(match, kind, unit);
+    const moreReps = avg(topReps(latest, kind, unit)) - avg(topReps(match, kind, unit));
+    return heavier * moreReps < 0
+      ? { ref: match, skipped: latest, convert: false }
+      : { ref: latest, skipped: null, convert: false };
+  }
   return { ref: latest, skipped: null, convert: true };
 }
 
@@ -385,7 +417,8 @@ interface PlanInput {
   convert: boolean;
   step: number;
   unit: WeightUnit;
-  painNote: string | null;
+  /** Set when the lifter's own words say: do not go up today. */
+  hold: string | null;
 }
 
 /** Stretch or cut last time's sets to the number of sets planned today. */
@@ -482,8 +515,7 @@ function oneMoreRep(rows: SetLine[], top: number[], ranges: RepRange[] | null) {
 }
 
 function planReps(input: PlanInput): ExercisePlan {
-  const { ref, planned, ranges, sessions, step, unit, kind, painNote, convert } =
-    input;
+  const { ref, planned, ranges, sessions, step, unit, kind, hold, convert } = input;
   const latest = sessions[0];
   const rows = alignSets(ref.sets, planned.length);
   const top = topSetIndexes(rows, kind, unit);
@@ -495,14 +527,19 @@ function planReps(input: PlanInput): ExercisePlan {
     sets: asTargets(rows, rows.map(() => ({})), unit),
   });
 
-  if (painNote) {
-    return same(
-      `Last time you wrote ${quote(painNote)}. Nothing goes up today.`
-    );
+  const longBreak = latest.daysAgo >= LONG_BREAK_DAYS;
+  if (hold && !longBreak) {
+    if (ref.sets.length >= planned.length) return same(hold);
+    // Cut short last time: "same as last time" would hide the extra sets.
+    return {
+      ...same(
+        `${hold} You did ${ref.sets.length} of ${plural(planned.length, "set")} last time, so see how the first one feels.`
+      ),
+      tag: "No increase",
+    };
   }
 
-  const longBreak = latest.daysAgo >= LONG_BREAK_DAYS;
-  if (longBreak && !(kind === "weight" && convert)) {
+  if (longBreak && !(kind === "weight" && convert && !hold)) {
     const gap = `You last did this ${formatDaysAgo(latest.daysAgo)}.`;
     if (kind === "weight") {
       return lighterPlan(
@@ -621,15 +658,15 @@ function planReps(input: PlanInput): ExercisePlan {
 }
 
 function planDuration(input: PlanInput): ExercisePlan {
-  const { ref, planned, sessions, painNote, unit } = input;
+  const { ref, planned, sessions, hold, unit } = input;
   const rows = alignSets(ref.sets, planned.length);
-  if (painNote || sessions[0].daysAgo >= LONG_BREAK_DAYS) {
+  if (hold || sessions[0].daysAgo >= LONG_BREAK_DAYS) {
     return {
       action: "repeat",
       tag: "Same as last time",
-      why: painNote
-        ? `Last time you wrote ${quote(painNote)}. Nothing goes up today.`
-        : `You last did this ${formatDaysAgo(sessions[0].daysAgo)}. Match your old time first.`,
+      why:
+        hold ??
+        `You last did this ${formatDaysAgo(sessions[0].daysAgo)}. Match your old time first.`,
       sets: asTargets(rows, rows.map(() => ({})), unit),
     };
   }
@@ -714,8 +751,109 @@ function notesFromWorkout(
   );
 }
 
+interface PainReport {
+  note: string;
+  exerciseTitle: string | null;
+  templateId: string | null;
+  area: BodyArea;
+  startMs: number;
+  daysAgo: number;
+}
+
+/**
+ * Pain the lifter wrote down lately, with a body part we recognise. Only the last
+ * workout with that exercise counts: done again without a note means it settled.
+ */
+function painReports(
+  workouts: HevyWorkout[],
+  isPinned: (note: string) => boolean,
+  /** Hevy translates names in workouts but not in routines. Use one of them. */
+  titles: Map<string, string>,
+  nowMs: number
+): PainReport[] {
+  const seen = new Set<string>();
+  const reports: PainReport[] = [];
+  for (const w of newestFirst(workouts)) {
+    const startMs = Date.parse(w.start_time);
+    const daysAgo = calendarDaysBetween(startMs, nowMs);
+    if (daysAgo > PAIN_NOTE_DAYS) break;
+    const add = (note: string, title: string | null, templateId: string | null) => {
+      const area = isPinned(note) ? null : painArea(note);
+      if (area) reports.push({ note, exerciseTitle: title, templateId, area, startMs, daysAgo });
+    };
+    for (const note of cleanNotes([w.description])) add(note, null, null);
+    const here = new Set(w.exercises.map((e) => e.exercise_template_id));
+    for (const ex of w.exercises) {
+      if (seen.has(ex.exercise_template_id)) continue;
+      for (const note of cleanNotes(noteTexts(ex))) {
+        add(note, titles.get(ex.exercise_template_id) ?? ex.title, ex.exercise_template_id);
+      }
+    }
+    here.forEach((id) => seen.add(id));
+  }
+  return reports;
+}
+
+const loadLine = (s: PastSession, kind: ExerciseKind, unit: WeightUnit) => {
+  const i = topSetIndexes(s.sets, kind, unit)[0];
+  return `${formatWeight(s.sets[i].weightKg ?? 0, unit)} × ${s.sets[i].reps ?? 0}`;
+};
+
+/**
+ * The jump this lifter really makes on this exercise. Stacks and dumbbells rarely
+ * move in tidy 2.5 kg steps, and a weight the gym does not have is no help.
+ */
+function learnedStep(
+  sessions: PastSession[],
+  ref: PastSession,
+  kind: ExerciseKind,
+  unit: WeightUnit,
+  equipment: string | null | undefined
+): number {
+  const top = (s: PastSession) => toUnit(topWeight(s, kind, unit), unit);
+  const fallback = defaultStep(top(ref), unit);
+  if (kind !== "weight") return fallback;
+
+  const reps = avg(topReps(ref, kind, unit));
+  const oldestFirst = sessions
+    .filter((s) => Math.abs(avg(topReps(s, kind, unit)) - reps) <= 3)
+    .map(top)
+    .reverse();
+  const jumps: number[] = [];
+  let best = oldestFirst[0] ?? 0;
+  for (const weight of oldestFirst.slice(1)) {
+    // Only new highs: coming back from a light week is not a normal jump.
+    if (weight <= best) continue;
+    const jump = Number((weight - best).toFixed(2));
+    if (jump <= best * 0.25 && Number.isInteger(jump * 4)) jumps.push(jump);
+    best = weight;
+  }
+  if (jumps.length > 0) return Math.min(...jumps.slice(-3));
+
+  // 22, 26 or 44 kg: a rack that moves in twos.
+  const all = sessions.flatMap((s) => s.sets.map((x) => toUnit(x.weightKg ?? 0, unit)));
+  const inTwos =
+    unit === "kg" &&
+    equipment === "dumbbell" &&
+    fallback > 2 &&
+    all.every((w) => w % 2 === 0) &&
+    all.some((w) => w % 2.5 !== 0);
+  return inTwos ? 2 : fallback;
+}
+
 export function buildCards(params: BuildCardsParams): BriefCard[] {
   const { source, recentWorkouts, pinnedNotes, configs, unit, nowMs } = params;
+  const everPinned = new Set(
+    [...pinnedNotes.map((n) => n.content), ...source.exercises.flatMap((e) => e.notes)].map(
+      (n) => n.trim().toLowerCase()
+    )
+  );
+  const reports = painReports(
+    recentWorkouts,
+    (note) => everPinned.has(note.toLowerCase()),
+    new Map(source.exercises.map((e) => [e.templateId, e.title])),
+    nowMs
+  );
   const failed = new Set(params.failedIds ?? []);
   const labels = supersetLabels(source.exercises);
   /** Sets already used by an earlier block of the same exercise today. */
@@ -759,6 +897,57 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       latest && latest.daysAgo <= PAIN_NOTE_DAYS
         ? fresh.find(mentionsPain) ?? null
         : null;
+    const areaPain =
+      latest && !painNote
+        ? reports.find(
+            (r) =>
+              r.templateId !== ex.templateId &&
+              // Done again since then without a complaint: this one is fine.
+              Date.parse(latest.startTime) <= r.startMs &&
+              AREA_MUSCLES[r.area].includes(template?.primary_muscle_group ?? "")
+          ) ?? null
+        : null;
+    // Free weights weigh the same everywhere. Stacks and machines do not.
+    const isMachine = ["machine", "other"].includes(template?.equipment ?? "machine");
+    const gymNote = (w: HevyWorkout | undefined) =>
+      [...notesFromWorkout(w, ex.templateId), ...cleanNotes([w?.description])].find(
+        (n) => !pinnedKeys.has(n.toLowerCase()) && mentionsOtherGym(n)
+      ) ?? null;
+    const otherGym =
+      kind === "weight" && isMachine && !painNote && !areaPain ? gymNote(latestWorkout) : null;
+
+    let signal: NoteSignal | null = null;
+    let hold: string | null = null;
+    if (painNote && latest) {
+      signal = {
+        kind: "pain",
+        note: painNote,
+        exerciseTitle: ex.title,
+        area: painArea(painNote),
+        daysAgo: latest.daysAgo,
+      };
+      hold = `Last time you wrote ${quote(painNote)}. Nothing goes up today.`;
+    } else if (areaPain) {
+      const { note, exerciseTitle, area, daysAgo } = areaPain;
+      signal = { kind: "area", note, exerciseTitle, area, daysAgo };
+      hold = `${area[0].toUpperCase()}${area.slice(1)} pain ${formatDaysAgo(daysAgo)}${
+        exerciseTitle ? ` on ${exerciseTitle}` : ""
+      }, so nothing goes up today.`;
+    } else if (otherGym && latest) {
+      signal = {
+        kind: "gym",
+        note: otherGym,
+        exerciseTitle: ex.title,
+        area: null,
+        daysAgo: latest.daysAgo,
+      };
+      const usual = sessions
+        .slice(1)
+        .find((s) => !gymNote(recentWorkouts.find((w) => w.id === s.workoutId)));
+      hold = `Last time was on other equipment, so nothing goes up yet.${
+        usual ? ` Before that you did ${loadLine(usual, kind, unit)}, ${formatDaysAgo(usual.daysAgo)}.` : ""
+      }`;
+    }
 
     const base = {
       key: ex.key,
@@ -771,8 +960,8 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       restSeconds: ex.restSeconds,
       hasCustomConfig: Boolean(config.range || config.step),
       plannedSets: ex.plannedSets,
-      painNote,
-      setupNotes: [...pinned, ...fresh.filter((n) => n !== painNote)],
+      signal,
+      setupNotes: [...pinned, ...fresh].filter((n) => n !== painNote && !isWarmupNote(n)),
     };
 
     if (failed.has(ex.templateId)) {
@@ -820,15 +1009,13 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       };
     }
 
-    const { ref, skipped, convert } = pickReference(
-      sessions,
-      rangeShown ?? ranges[0],
-      source.title,
-      kind,
-      unit
-    );
+    // After pain or on other equipment, start from exactly what happened last.
+    const { ref, skipped, convert } =
+      signal && signal.kind !== "area"
+        ? { ref: latest, skipped: null, convert: false }
+        : pickReference(sessions, rangeShown ?? ranges[0], source.title, kind, unit);
     const step =
-      config.step ?? defaultStep(toUnit(topWeight(ref, kind, unit), unit), unit);
+      config.step ?? learnedStep(sessions, ref, kind, unit, template?.equipment);
     const input: PlanInput = {
       kind,
       planned,
@@ -838,7 +1025,7 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       convert,
       step,
       unit,
-      painNote,
+      hold,
     };
 
     let plan: ExercisePlan;

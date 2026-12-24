@@ -31,7 +31,7 @@ export function buildShareText(params: {
       lines.push(`- Today: ${describeSets(card.plan.sets, unit)}`);
     }
     lines.push(`- Why: ${card.plan.why}`);
-    for (const note of [card.painNote, ...card.setupNotes]) {
+    for (const note of [card.signal?.kind === "pain" ? card.signal.note : null, ...card.setupNotes]) {
       if (note) lines.push(`- My note: ${note.replace(/\s+/g, " ")}`);
     }
     lines.push("");

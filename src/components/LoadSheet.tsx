@@ -20,6 +20,7 @@ export type LoadResult =
 /** "90 kg → 95 kg", or the reps when only those change. */
 function describeChange({ card, edit }: LoadItem, unit: WeightUnit): string {
   if (edit.sets.length === 0) {
+    if (!edit.note) return "Numbers stay. The old [LiftBrief] note goes away.";
     // The routine holds a rep range, which stays. Today's reps travel in the note.
     const reps = card.plan.sets.map((s) => s.reps).filter(Boolean);
     return reps.length > 0
@@ -55,6 +56,7 @@ export function LoadSheet({
   onClose,
   title,
   items,
+  unchanged,
   unit,
   isDemo,
   isNewRoutine,
@@ -68,6 +70,8 @@ export function LoadSheet({
   onClose: () => void;
   title: string;
   items: LoadItem[];
+  /** Exercises where the routine already says what the plan says. */
+  unchanged: number;
   unit: WeightUnit;
   isDemo: boolean;
   /** The source is a past workout, so this creates a routine. */
@@ -152,7 +156,7 @@ export function LoadSheet({
             </li>
             <li>
               The weights are already in the sets
-              {withNote ? ", and the note on each exercise says what to aim for." : "."}
+              {withNote ? ", and a [LiftBrief] note says what to aim for." : "."}
             </li>
           </ol>
         )}
@@ -222,6 +226,13 @@ export function LoadSheet({
             )}
           </li>
         ))}
+        {!isNewRoutine && unchanged > 0 && (
+          <li className="border-t border-line py-3 text-[15px] text-muted">
+            {unchanged === 1
+              ? "1 other exercise stays as it is."
+              : `${unchanged} other exercises stay as they are.`}
+          </li>
+        )}
       </ul>
       <label className="flex cursor-pointer items-start gap-3 border-t border-line py-3">
         <input

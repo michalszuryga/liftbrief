@@ -341,12 +341,12 @@ describe("sample accounts", () => {
       "add_weight",
       "add_rep",
       "repeat",
-      "add_rep",
+      "repeat",
       "add_rep",
     ]);
     expect(cards[1].skipped?.workoutTitle).toBe("Upper B");
     expect(summarize(cards)).toBe(
-      "1 exercise gets heavier, 3 get an extra rep, 1 stays the same."
+      "1 exercise gets heavier, 2 get an extra rep, 2 stay the same."
     );
   });
 
