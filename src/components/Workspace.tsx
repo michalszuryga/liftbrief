@@ -386,7 +386,7 @@ export function Workspace(props: WorkspaceProps) {
                 </button>
               ) : (
                 <p className="flex-1 leading-snug">
-                  <strong>{canUndo ? "Loaded." : "Hevy already has this."}</strong> Start it there.
+                  <strong>{canUndo ? "Loaded." : "Nothing to change."}</strong> Start it in Hevy.
                 </p>
               )}
               {canUndo && items.length === 0 && (
