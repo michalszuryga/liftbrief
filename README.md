@@ -1,8 +1,8 @@
 # LiftBrief for Hevy
 
-**What should you lift today? Your next Hevy workout, already filled in.**
+**Hevy shows what you lifted last time. LiftBrief works out the next step.**
 
-LiftBrief looks at what you lifted last time, works out today's weight and reps for every set, and loads them into your Hevy routine. You open Hevy, start the routine, and the numbers are already there.
+One more rep, 2.5 kg more, or hold back today: LiftBrief decides it for every exercise from your own log, says why in one sentence, and loads the new numbers into your Hevy routine. Before that, a short briefing tells you how last time went and what to watch.
 
 ![Today's plan for a push day, with the values that changed highlighted](docs/screenshots/2-plan.png)
 
@@ -10,9 +10,11 @@ Try it: https://liftbrief.vercel.app (sample data works without an account)
 
 ## The problem
 
-Before every exercise you answer the same question: what should I lift today? Most people scroll back through old workouts, do a bit of maths in their head, and type the numbers in between sets.
+When you start a routine, Hevy already shows your previous sets. You know what you did. The open question is what to do now.
 
-LiftBrief answers it for the whole workout at once and writes the answer where you need it.
+Is it time for more weight, and how much? One more rep first? Was last week's sore shoulder a reason to wait? Three workouts at the same weight, so push or back off? Without a clear answer it is easy to repeat the same numbers for months.
+
+LiftBrief answers that for every exercise, using your sets, your rep range, your RPE and your notes, and it shows the reason so you can disagree.
 
 ## How it works
 

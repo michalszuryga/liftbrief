@@ -70,8 +70,9 @@ export function Landing({
             What should you lift today?
           </h1>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-muted">
-            LiftBrief reads your Hevy log and answers for every set: add weight, add a rep
-            or hold back, and why. One tap puts the numbers into your Hevy routine.
+            Hevy shows what you did last time. LiftBrief works out the next step for every
+            exercise: how much weight to add, one more rep, or hold back, and why. One tap
+            puts it into your Hevy routine.
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
