@@ -67,11 +67,11 @@ export function Landing({
             </p>
           )}
           <h1 className="cast text-[2.15rem] leading-[1.06] text-balance sm:text-5xl lg:text-[3.4rem]">
-            Your next Hevy workout, already filled in
+            What should you lift today?
           </h1>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-muted">
-            LiftBrief looks at what you lifted last time, works out today&apos;s weight and
-            reps for every set, and loads them into your routine. Open Hevy and start.
+            LiftBrief reads your Hevy log and answers for every set: add weight, add a rep
+            or hold back, and why. One tap puts the numbers into your Hevy routine.
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">

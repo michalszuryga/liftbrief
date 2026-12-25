@@ -104,7 +104,7 @@ const tens = (weight_kg: number) => three({ weight_kg, reps: 10 });
 const KNEE = "Sharp pain in the left knee, went lighter";
 
 describe("the opening line", () => {
-  const good = { curl: { sets: tens(60) } };
+  const good = { curl: { sets: tens(60), note: "Seat on 4" } };
   const less = { curl: { sets: tens(55) } };
   const opening = (...workouts: HevyWorkout[]) =>
     open({ curl: tens(60) }, workouts).briefing.opening;
@@ -113,9 +113,17 @@ describe("the opening line", () => {
     expect(opening(workout(4, good), workout(11, less))).toBe(
       "Strong session last time and no pain in your notes. Good to push on today."
     );
-    expect(opening(workout(4, less), workout(11, good))).toContain("Last time was a tougher day, but");
+    expect(opening(workout(4, less), workout(11, good))).toContain("Last time was a tougher day, but no pain");
     expect(opening(workout(4, good), workout(11, good))).toContain("Steady session last time and");
     expect(opening(workout(4, good))).toContain("No pain in your notes from last time.");
+  });
+
+  it("does not mention notes to someone who never writes any", () => {
+    const quiet = { curl: { sets: tens(60) } };
+    expect(opening(workout(4, quiet), workout(11, less))).toBe(
+      "Strong session last time. Good to push on today."
+    );
+    expect(opening(workout(4, quiet))).toBeNull();
   });
 
   it("puts pain first and never says there was none", () => {
@@ -126,6 +134,7 @@ describe("the opening line", () => {
   it("does not cheer after a long break or without history", () => {
     expect(opening(workout(60, good), workout(67, less))).toContain("getting back into it");
     expect(opening()).toBeNull();
+    expect(opening(workout(0, good), workout(7, less))).toContain("already did this one today");
   });
 });
 

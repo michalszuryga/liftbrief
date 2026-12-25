@@ -211,7 +211,9 @@ function openingLine(
 
   const [last, before] = newestFirst(workouts).filter((w) => matchesSource(w, source));
   if (!last) return null;
-  if (calendarDaysBetween(Date.parse(last.start_time), nowMs) >= LONG_BREAK_DAYS) {
+  const daysAgo = calendarDaysBetween(Date.parse(last.start_time), nowMs);
+  if (daysAgo <= 0) return "You already did this one today. These numbers are for next time.";
+  if (daysAgo >= LONG_BREAK_DAYS) {
     return "It has been a while. Today is about getting back into it.";
   }
   const { up, down, compared } = before
@@ -225,12 +227,13 @@ function openingLine(
         : down.length > up.length
           ? "Last time was a tougher day"
           : "Steady session last time";
-  const notes = [
-    last.description,
-    ...last.exercises.flatMap((e) => [e.notes, ...(e.pinned_notes ?? []).map((n) => n.content)]),
-  ];
-  // Only what the notes say. An app cannot know that nothing hurts.
-  const clear = !notes.some((n) => n && mentionsPain(n));
+  const notesOf = (w: HevyWorkout) =>
+    cleanNotes([
+      w.description,
+      ...w.exercises.flatMap((e) => [e.notes, ...(e.pinned_notes ?? []).map((n) => n.content)]),
+    ]);
+  // Only what the notes say, and only to lifters who write any. Silence proves nothing.
+  const clear = workouts.some((w) => notesOf(w).length > 0) && !notesOf(last).some(mentionsPain);
   const facts = went
     ? `${went}${clear ? `${down.length > up.length ? ", but" : " and"} no pain in your notes` : ""}.`
     : clear
