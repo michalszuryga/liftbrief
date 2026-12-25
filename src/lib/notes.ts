@@ -42,10 +42,19 @@ export function painArea(note: string): BodyArea | null {
   return AREAS.find(([, words]) => words.test(note))?.[0] ?? null;
 }
 
-/** Not a lifting niggle: worth a doctor, whatever the cause turns out to be. */
+/** The lifter points at a muscle: "between the chest and the armpit". */
+const MUSCLE =
+  /(?<!\p{L})(muscles?|muscular|armpits?|pecs?|pectoral\p{L}*|pach(a|y|ą|ę|ami|ach)|pasze|mi[eę][sś]([nń]|ie[nń])\p{L}*|m[uú]sculos?|axilas?)(?!\p{L})/iu;
+
+/** Signs that go beyond a muscle, wherever the lifter thinks it sits. */
+const RED_FLAG =
+  /(?<!\p{L})(breath\p{L}*|dizz\p{L}*|faint\p{L}*|pressure|palpitation\p{L}*|heart|radiat\p{L}*|spread\p{L}*|duszno\p{L}*|oddech\p{L}*|oddych\p{L}*|zawrot\p{L}*|ucisk\p{L}*|serc\p{L}*|promieniuj\p{L}*|mareo\p{L}*|respirar|coraz[oó]n|presi[oó]n)(?!\p{L})/iu;
+
+/** Chest pain that the note does not explain as a muscle: worth a doctor. */
 export function mentionsChestPain(note: string): boolean {
   return (
     mentionsPain(note) &&
+    (!MUSCLE.test(note) || RED_FLAG.test(note)) &&
     /(?<!\p{L})(chest pains?|(pain|pains|hurts?) (in|on|across) (my |the )?chest|klat(ce|k[aięą]) piersiow\p{L}*|dolor (de|en el) pecho)(?!\p{L})/iu.test(note)
   );
 }

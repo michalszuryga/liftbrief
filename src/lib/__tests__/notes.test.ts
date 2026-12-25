@@ -78,3 +78,22 @@ it("spots a warm-up note by how it starts", () => {
 it("drops LiftBrief's own notes and duplicates", () => {
   expect(cleanNotes(["Seat 4", "seat 4 ", "[LiftBrief] 95 kg", null, ""])).toEqual(["Seat 4"]);
 });
+
+it("tells a sore chest muscle from chest pain", () => {
+  for (const note of [
+    "Lekki ból w klatce piersiowej między klatą a pachą",
+    "Slight chest pain near the armpit",
+    "Ból w klatce piersiowej, mięsień",
+  ]) {
+    expect(mentionsPain(note)).toBe(true);
+    expect(mentionsChestPain(note)).toBe(false);
+  }
+  for (const note of [
+    "Chest pain on the last set",
+    "Ból w klatce piersiowej",
+    "Ból w klatce piersiowej, promieniuje do pachy",
+    "Chest pain near the armpit and short of breath",
+  ]) {
+    expect(mentionsChestPain(note)).toBe(true);
+  }
+});
