@@ -3,25 +3,30 @@
 import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
+import { buildBriefing } from "@/lib/briefing";
 import { DEMO_NOW_MS, getDemoAccount } from "@/lib/demo-data";
 import { buildCards, buildSources } from "@/lib/engine";
+import { BriefingView } from "./BriefingView";
 import { ExerciseCard } from "./ExerciseCard";
 
-/** The real card with sample data, so the page cannot promise more than the app does. */
-function useSampleCard() {
+/** The real briefing and card with sample data, so the page cannot promise more than the app does. */
+function useSample() {
   return useMemo(() => {
     const demo = getDemoAccount("routines");
+    const { recentWorkouts, pinnedNotes } = demo.bootstrap;
     const source = buildSources(demo.bootstrap.routines, [])[0];
-    return buildCards({
+    const cards = buildCards({
       source,
       historyByTemplate: demo.historyByTemplate,
       templates: demo.templates,
-      recentWorkouts: [],
-      pinnedNotes: [],
+      recentWorkouts,
+      pinnedNotes,
       configs: {},
       unit: "kg",
       nowMs: DEMO_NOW_MS,
-    })[0];
+    });
+    const briefing = buildBriefing({ source, cards, recentWorkouts, nowMs: DEMO_NOW_MS });
+    return { title: source.title, card: cards[0], briefing: { ...briefing, warmup: [] } };
   }, []);
 }
 
@@ -39,7 +44,7 @@ export function Landing({
   /** Set while the lifter is still connected and only the loading failed. */
   onRetry: (() => void) | null;
 }) {
-  const card = useSampleCard();
+  const { title, card, briefing } = useSample();
 
   if (loading) {
     return (
@@ -70,9 +75,9 @@ export function Landing({
             What should you lift today?
           </h1>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-muted">
-            Hevy shows what you did last time. LiftBrief works out the next step for every
-            exercise: how much weight to add, one more rep, or hold back, and why. One tap
-            puts it into your Hevy routine.
+            Get a short briefing before you train: how last time went, what to watch, and the
+            next step for every exercise. More weight, one more rep, or hold back, and why.
+            One tap puts it into your Hevy routine.
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
@@ -102,10 +107,23 @@ export function Landing({
           </p>
         </div>
 
-        <div className="rounded-xl bg-surface px-5 [&>section]:border-t-0">
+        <div className="rounded-xl bg-surface px-5">
+          <p className="pt-5 text-sm text-muted">Sample briefing</p>
+          <p className="cast mt-1 text-xl">{title}</p>
+          <BriefingView briefing={briefing} />
           <ExerciseCard card={card} unit="kg" distanceUnit="kilometers" />
         </div>
       </main>
+
+      <section className="max-w-[40rem] border-t border-line py-10">
+        <h2 className="cast text-xl">Why I built it</h2>
+        <p className="mt-3 leading-relaxed text-muted">
+          I log every workout in Hevy, and before each one I ask a separate AI app for a
+          pre-workout briefing. It helps, but it lives outside my training log and I have to
+          ask every time. LiftBrief writes that briefing straight from your Hevy sets and
+          notes, with fixed rules you can check.
+        </p>
+      </section>
 
       <footer className="border-t border-line py-5 text-sm text-muted">
         Built with the Hevy API. An independent companion app, not affiliated with or

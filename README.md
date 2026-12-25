@@ -1,12 +1,18 @@
 # LiftBrief for Hevy
 
-**Hevy shows what you lifted last time. LiftBrief works out the next step.**
+**A short briefing before you train, and the next step for every exercise.**
 
-One more rep, 2.5 kg more, or hold back today: LiftBrief decides it for every exercise from your own log, says why in one sentence, and loads the new numbers into your Hevy routine. Before that, a short briefing tells you how last time went and what to watch.
+LiftBrief reads your Hevy log and briefs you before the first set: how last time went, what to be careful with, and what changes today. Then it works out the next step for every exercise (one more rep, 2.5 kg more, or hold back), says why in one sentence, and loads the numbers into your Hevy routine.
 
 ![Today's plan for a push day, with the values that changed highlighted](docs/screenshots/2-plan.png)
 
 Try it: https://liftbrief.vercel.app (sample data works without an account)
+
+## Where the idea comes from
+
+I log every workout in Hevy. Next to it I keep an AI app open, and before each session I ask it for a pre-workout briefing: how did it go last time, is there anything to watch, what should I aim for today?
+
+That briefing helps me, but it lives in a different app from my training log, and I have to ask for it every time. LiftBrief is that habit turned into a tool. Open it, pick the routine, and the briefing is already there, written from your own sets and notes. One tap puts the plan into Hevy.
 
 ## The problem
 
