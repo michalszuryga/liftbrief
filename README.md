@@ -1,10 +1,12 @@
 # LiftBrief for Hevy
 
-**Your next Hevy workout, already filled in.**
+**What should you lift today? Your next Hevy workout, already filled in.**
 
 LiftBrief looks at what you lifted last time, works out today's weight and reps for every set, and loads them into your Hevy routine. You open Hevy, start the routine, and the numbers are already there.
 
 ![Today's plan for a push day, with the values that changed highlighted](docs/screenshots/2-plan.png)
+
+Try it: https://liftbrief.vercel.app (sample data works without an account)
 
 ## The problem
 

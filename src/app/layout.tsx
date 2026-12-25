@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     : undefined,
   title: { default: "LiftBrief for Hevy", template: "%s | LiftBrief" },
   description,
-  openGraph: { title: "Your next Hevy workout, already filled in", description },
+  openGraph: { title: "What should you lift today?", description },
   appleWebApp: { capable: true, title: "LiftBrief", statusBarStyle: "default" },
 };
 

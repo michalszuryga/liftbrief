@@ -226,7 +226,7 @@ const kgRoutines = [
   routine("kg", "push-a", "Push Day A", [
     { ex: EX.bench, rest: 180, range: [6, 8], warmup: [[60, 8]], sets: [[90, 8], [90, 8], [90, 8]], note: "Warm-up: 5 min bike, band pull-aparts 2 × 15." },
     { ex: EX.ohp, rest: 150, range: [8, 10], sets: [[42.5, 9], [42.5, 9], [42.5, 9]] },
-    { ex: EX.incline, rest: 120, sets: [[30, 10], [30, 10], [30, 10]] },
+    { ex: EX.incline, rest: 120, sets: [[32.5, 10], [32.5, 10], [32.5, 10]] },
     { ex: EX.raise, rest: 75, range: [12, 15], sets: [[10, 12], [10, 12], [10, 12]] },
     { ex: EX.pushdown, rest: 60, sets: [[27.5, 12], [27.5, 12], [27.5, 12]] },
   ]),
