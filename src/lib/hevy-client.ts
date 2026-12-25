@@ -19,6 +19,7 @@ import {
 
 const HEVY_API_BASE = "https://api.hevyapp.com";
 const HEVY_TOKEN_URL = "https://hevy.com/api/token";
+const TIMEOUT_MS = 10_000;
 
 export class HevyApiError extends Error {
   status: number;
@@ -55,6 +56,7 @@ export async function exchangeCodeForSession(code: string): Promise<StoredSessio
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: body.toString(),
     cache: "no-store",
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   if (!res.ok) {
@@ -107,6 +109,7 @@ export async function refreshSessionSingleFlight(
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: body.toString(),
         cache: "no-store",
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
 
       if (res.status === 429 || res.status >= 500) {
@@ -153,8 +156,6 @@ export function attachRefreshedCookieIfNeeded(
   }
   return res;
 }
-
-const TIMEOUT_MS = 10_000;
 
 function messageFor(status: number, detail: string): string {
   if (status === 429) {
@@ -398,15 +399,18 @@ export async function fetchRoutine(
   return routine;
 }
 
+/** Returns the routine as Hevy echoes it, or null when the reply holds none. */
 export async function putRoutine(
   accessToken: string,
   routineId: string,
   body: ReturnType<typeof toPutBody>
-): Promise<void> {
-  await hevyFetch(accessToken, `/v1/routines/${encodeURIComponent(routineId)}`, {
-    method: "PUT",
-    body: JSON.stringify(body),
-  });
+): Promise<HevyRoutine | null> {
+  return unwrapRoutine(
+    await hevyFetch(accessToken, `/v1/routines/${encodeURIComponent(routineId)}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    })
+  );
 }
 
 export async function createRoutine(

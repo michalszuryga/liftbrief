@@ -174,6 +174,13 @@ export function Workspace(props: WorkspaceProps) {
     window.scrollTo(0, 0);
   }
 
+  function leave() {
+    // Disconnecting clears this browser, and the way back goes with it.
+    const losesUndo = !isDemo && props.undoIds.length > 0;
+    if (losesUndo && !window.confirm("Disconnect? You can no longer undo what you loaded.")) return;
+    props.onLeave();
+  }
+
   function openList() {
     if (window.history.state?.[PLAN_STATE]) window.history.back();
     else setListOpen(true);
@@ -235,7 +242,7 @@ export function Workspace(props: WorkspaceProps) {
               type="button"
               onClick={props.onRefresh}
               disabled={props.refreshing}
-              className="-m-2 inline-flex items-center gap-1.5 p-2"
+              className="-mx-2 -my-3 inline-flex items-center gap-1.5 px-2 py-3"
             >
               <RefreshCw
                 className={`size-4 ${props.refreshing ? "animate-spin" : ""}`}
@@ -244,10 +251,10 @@ export function Workspace(props: WorkspaceProps) {
               Refresh
             </button>
           )}
-          <Link href="/privacy" className="link">
+          <Link href="/privacy" className="link -my-3 py-3">
             Privacy
           </Link>
-          <button type="button" onClick={props.onLeave} className="link">
+          <button type="button" onClick={leave} className="link -my-3 py-3">
             {isDemo ? "Leave sample" : "Disconnect"}
           </button>
         </nav>
@@ -275,7 +282,7 @@ export function Workspace(props: WorkspaceProps) {
       {props.error && (
         <div role="alert" className="mt-3 flex items-start justify-between gap-4 text-warn">
           <p className="font-medium">{props.error}</p>
-          <button type="button" className="link text-sm" onClick={props.onDismissError}>
+          <button type="button" className="link -my-3 py-3 text-sm" onClick={props.onDismissError}>
             Dismiss
           </button>
         </div>
@@ -351,7 +358,7 @@ export function Workspace(props: WorkspaceProps) {
                     Hevy did not return history for {failedHere.length} of these.{" "}
                     <button
                       type="button"
-                      className="link font-medium"
+                      className="link -my-2.5 py-2.5 font-medium"
                       onClick={() => requestHistory(failedHere.map((e) => e.templateId))}
                     >
                       Try again

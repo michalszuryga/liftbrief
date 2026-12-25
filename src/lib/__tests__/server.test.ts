@@ -75,6 +75,48 @@ describe("POST /api/hevy/load", () => {
     expect(puts).toHaveLength(0);
   });
 
+  /** Hevy where the write or the reading back goes wrong. */
+  async function loadWith(put: "ok" | "saved, reply lost" | "not saved", readBack: boolean, echo = true) {
+    const routine = routineWith(three({ weight_kg: 90, reps: 8 }));
+    let current = routine;
+    let wrote = false;
+    mockHevy((_path, init) => {
+      if (init.method === "PUT") {
+        wrote = true;
+        if (put !== "not saved") current = applyLocally(current, edits, ago(0));
+        if (put !== "ok") return json({}, 502);
+        return json(echo ? { routine: [current] } : {});
+      }
+      return wrote && !readBack ? json({}, 429) : json({ routine: current });
+    });
+    const res = await loadRoute(post({ routineId: "r1", expectedUpdatedAt: routine.updated_at, edits }));
+    return { status: res.status, data: await res.json() };
+  }
+
+  it("still offers undo when the reading back fails", async () => {
+    const { status, data } = await loadWith("ok", false);
+    expect(status).toBe(200);
+    expect(data.verified).toBe(true);
+    expect(data.undo[0].sets[0].weight_kg).toBe(90);
+  });
+
+  it("notices a write that went through although the reply was lost", async () => {
+    const { status, data } = await loadWith("saved, reply lost", true);
+    expect(status).toBe(200);
+    expect(data.undo).toHaveLength(1);
+  });
+
+  it("reports a write that did not go through", async () => {
+    expect((await loadWith("not saved", true)).status).toBe(502);
+  });
+
+  it("says so when nobody can tell", async () => {
+    for (const r of [await loadWith("saved, reply lost", false), await loadWith("ok", false, false)]) {
+      expect(r.status).toBe(502);
+      expect(r.data.error).toContain("Check the routine in Hevy");
+    }
+  });
+
   it("needs a session", async () => {
     cookie = undefined;
     const mock = mockHevy(() => json({}));
