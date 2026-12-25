@@ -6,12 +6,14 @@ import {
   newestFirst,
   summarize,
 } from "./engine";
-import { cleanNotes, isWarmupNote, mentionsChestPain, quote } from "./notes";
+import { cleanNotes, isWarmupNote, mentionsChestPain, mentionsPain, quote } from "./notes";
 import { BriefCard, HevyWorkout, PlanReason, SessionSource } from "./types";
 import { calendarDaysBetween, formatDaysAgo, formatDuration } from "./units";
 
 /** What to know before the first set. Every line comes from the lifter's own log. */
 export interface Briefing {
+  /** How last time went and what that means for today. Null without a past workout. */
+  opening: string | null;
   today: string;
   /** What in the numbers changes the plan: a break, no progress, a near miss. */
   why: string[];
@@ -165,6 +167,80 @@ function compare(card: BriefCard, now: HevyWorkout, then: HevyWorkout): number |
   return heavier;
 }
 
+/** What got better and what got weaker between the last two times. */
+function progress(cards: BriefCard[], names: (title: string) => string, now: HevyWorkout, then: HevyWorkout) {
+  const results = cards.map((card) => ({ title: names(card.title), c: compare(card, now, then) }));
+  const pick = (c: number) => unique(results.filter((r) => r.c === c).map((r) => r.title));
+  return {
+    up: pick(1),
+    down: pick(-1),
+    same: pick(0),
+    compared: unique(results.filter((r) => r.c !== null).map((r) => r.title)),
+  };
+}
+
+function openingLine(
+  source: SessionSource,
+  cards: BriefCard[],
+  names: (title: string) => string,
+  workouts: HevyWorkout[],
+  nowMs: number
+): string | null {
+  const signals = cards.flatMap((c) => (c.signal && c.signal.kind !== "gym" ? [c.signal] : []));
+  if (signals.some((s) => mentionsChestPain(s.note))) {
+    return "You wrote about chest pain. Read the note below before you train.";
+  }
+  if (signals.length > 0) {
+    const latest = signals.reduce((a, b) => (b.daysAgo < a.daysAgo ? b : a));
+    const what = latest.area
+      ? `your ${latest.area}`
+      : latest.exerciseTitle
+        ? names(latest.exerciseTitle)
+        : "a problem";
+    const held = unique(
+      cards
+        .filter((c) => c.signal?.note === latest.note && ["repeat", "lighter"].includes(c.plan.action))
+        .map((c) => names(c.title))
+    );
+    const then =
+      held.length === 0
+        ? "so start easy and see how it feels"
+        : `so ${held.length > 2 ? `${held.length} exercises do` : `${list(held)} ${held.length > 1 ? "do" : "does"}`} not go up today`;
+    return `You flagged ${what} ${formatDaysAgo(latest.daysAgo)}, ${then}.`;
+  }
+
+  const [last, before] = newestFirst(workouts).filter((w) => matchesSource(w, source));
+  if (!last) return null;
+  if (calendarDaysBetween(Date.parse(last.start_time), nowMs) >= LONG_BREAK_DAYS) {
+    return "It has been a while. Today is about getting back into it.";
+  }
+  const { up, down, compared } = before
+    ? progress(cards, names, last, before)
+    : { up: [], down: [], compared: [] };
+  const went =
+    compared.length === 0
+      ? null
+      : up.length > down.length
+        ? "Strong session last time"
+        : down.length > up.length
+          ? "Last time was a tougher day"
+          : "Steady session last time";
+  const notes = [
+    last.description,
+    ...last.exercises.flatMap((e) => [e.notes, ...(e.pinned_notes ?? []).map((n) => n.content)]),
+  ];
+  // Only what the notes say. An app cannot know that nothing hurts.
+  const clear = !notes.some((n) => n && mentionsPain(n));
+  const facts = went
+    ? `${went}${clear ? `${down.length > up.length ? ", but" : " and"} no pain in your notes` : ""}.`
+    : clear
+      ? "No pain in your notes from last time."
+      : null;
+  if (!facts) return null;
+  const goesUp = cards.some((c) => ["add_weight", "add_rep", "add_time"].includes(c.plan.action));
+  return `${facts} ${goesUp ? "Good to push on today." : "Today you hold steady."}`;
+}
+
 function lastTime(
   source: SessionSource,
   cards: BriefCard[],
@@ -190,10 +266,7 @@ function lastTime(
   const daysAgo = calendarDaysBetween(Date.parse(last.start_time), nowMs);
   if (!before || daysAgo >= LONG_BREAK_DAYS) return line;
 
-  const results = cards.map((card) => ({ title: names(card.title), c: compare(card, last, before) }));
-  const pick = (c: number) => unique(results.filter((r) => r.c === c).map((r) => r.title));
-  const [up, down] = [pick(1), pick(-1)];
-  const compared = unique(results.filter((r) => r.c !== null).map((r) => r.title));
+  const { up, down, same, compared } = progress(cards, names, last, before);
   if (up.length > 2 && up.length === compared.length && down.length === 0) {
     return `${line} Every exercise was better than the time before.`;
   }
@@ -202,7 +275,7 @@ function lastTime(
     down.length > 0 ? `Weaker${up.length > 0 ? "" : " than the time before"}: ${list(down)}.` : null,
   ].filter(Boolean);
   if (changes.length > 0) return `${line} ${changes.join(" ")}`;
-  return results.some((r) => r.c === 0) ? `${line} Same numbers as the time before.` : line;
+  return same.length > 0 ? `${line} Same numbers as the time before.` : line;
 }
 
 /** "Leg Press (Machine)" reads as "Leg Press" when nothing else today has that name. */
@@ -222,6 +295,7 @@ export function buildBriefing(params: {
   const { source, cards, recentWorkouts, nowMs } = params;
   const names = shortNames(cards);
   return {
+    opening: openingLine(source, cards, names, recentWorkouts, nowMs),
     today: summarize(cards),
     why: whyLines(cards, names, recentWorkouts, nowMs),
     careful: carefulLines(cards, names),

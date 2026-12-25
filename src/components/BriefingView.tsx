@@ -12,9 +12,10 @@ function Row({ label, warn, children }: { label: string; warn?: boolean; childre
 
 /** The minute before the first set: what goes up, what to watch, how it went. */
 export function BriefingView({ briefing }: { briefing: Briefing }) {
-  const { today, why, careful, seeDoctor, last, warmup } = briefing;
+  const { opening, today, why, careful, seeDoctor, last, warmup } = briefing;
   return (
     <section aria-label="Briefing" className="mt-4 mb-6">
+      {opening && <p className="mb-2 text-lg leading-snug font-medium">{opening}</p>}
       <p className="text-lg leading-snug">{today}</p>
       {(careful.length > 0 || why.length > 0 || last || warmup.length > 0) && (
         <dl className="mt-4 text-[15px] leading-snug">

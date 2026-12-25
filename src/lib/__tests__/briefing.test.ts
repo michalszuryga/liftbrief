@@ -103,6 +103,32 @@ function open(planned: Record<string, S[]>, workouts: HevyWorkout[], notes: Reco
 const tens = (weight_kg: number) => three({ weight_kg, reps: 10 });
 const KNEE = "Sharp pain in the left knee, went lighter";
 
+describe("the opening line", () => {
+  const good = { curl: { sets: tens(60) } };
+  const less = { curl: { sets: tens(55) } };
+  const opening = (...workouts: HevyWorkout[]) =>
+    open({ curl: tens(60) }, workouts).briefing.opening;
+
+  it("says how last time went", () => {
+    expect(opening(workout(4, good), workout(11, less))).toBe(
+      "Strong session last time and no pain in your notes. Good to push on today."
+    );
+    expect(opening(workout(4, less), workout(11, good))).toContain("Last time was a tougher day, but");
+    expect(opening(workout(4, good), workout(11, good))).toContain("Steady session last time and");
+    expect(opening(workout(4, good))).toContain("No pain in your notes from last time.");
+  });
+
+  it("puts pain first and never says there was none", () => {
+    const line = opening(workout(4, { curl: { sets: tens(60), note: KNEE } }), workout(11, less));
+    expect(line).toBe("You flagged your knee 4 days ago, so Seated Leg Curl does not go up today.");
+  });
+
+  it("does not cheer after a long break or without history", () => {
+    expect(opening(workout(60, good), workout(67, less))).toContain("getting back into it");
+    expect(opening()).toBeNull();
+  });
+});
+
 describe("pain in the notes", () => {
   const light = { curl: { sets: three({ weight_kg: 50, reps: 6 }), note: KNEE }, ext: { sets: tens(55) } };
   const before = { curl: { sets: tens(60) }, ext: { sets: tens(52.5) } };
