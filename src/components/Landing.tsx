@@ -72,12 +72,12 @@ export function Landing({
             </p>
           )}
           <h1 className="cast text-[2.15rem] leading-[1.06] text-balance sm:text-5xl lg:text-[3.4rem]">
-            What should you lift today?
+            Know when to add weight, and when to hold back
           </h1>
           <p className="mt-5 max-w-[34rem] text-lg leading-relaxed text-muted">
-            Get a short briefing before you train: how last time went, what to watch, and the
-            next step for every exercise. More weight, one more rep, or hold back, and why.
-            One tap puts it into your Hevy routine.
+            LiftBrief helps you progress on the Hevy routines you already run. Every exercise
+            gets its next step: 2.5 kg more, one more rep, or no increase when your notes say
+            something hurts. Read the short briefing before you train, then load it in one tap.
           </p>
 
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">

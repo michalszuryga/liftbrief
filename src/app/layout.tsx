@@ -9,15 +9,15 @@ const archivo = Archivo({
 });
 
 const description =
-  "Works out today's weight and reps from your last workouts and loads them into your Hevy routine.";
+  "Progressive overload that reads your notes. A short briefing before you train, with the next step for every exercise in your Hevy routine.";
 
 export const metadata: Metadata = {
   metadataBase: process.env.NEXT_PUBLIC_SITE_URL
     ? new URL(process.env.NEXT_PUBLIC_SITE_URL)
     : undefined,
-  title: { default: "LiftBrief for Hevy", template: "%s | LiftBrief" },
+  title: { default: "LiftBrief: progressive overload for Hevy", template: "%s | LiftBrief" },
   description,
-  openGraph: { title: "What should you lift today?", description },
+  openGraph: { title: "Know when to add weight, and when to hold back", description },
   appleWebApp: { capable: true, title: "LiftBrief", statusBarStyle: "default" },
 };
 

@@ -1,8 +1,10 @@
 # LiftBrief for Hevy
 
-**A short briefing before you train, and the next step for every exercise.**
+**Progressive overload that reads your notes, in a short briefing before you train.**
 
-LiftBrief reads your Hevy log and briefs you before the first set: how last time went, what to be careful with, and what changes today. Then it works out the next step for every exercise (one more rep, 2.5 kg more, or hold back), says why in one sentence, and loads the numbers into your Hevy routine.
+LiftBrief helps you progress on the Hevy routines you already run. It works out the next step for every exercise (2.5 kg more, one more rep, or hold back), says why in one sentence, and loads the numbers into your routine.
+
+Sets and reps do not tell the whole story, so it also reads your notes. If you wrote that your shoulder hurt or that you trained in another gym, the plan changes, and the briefing tells you before your first set.
 
 ![Today's plan for a push day, with the values that changed highlighted](docs/screenshots/2-plan.png)
 

@@ -1,1 +1,1 @@
-LiftBrief: what should you lift today? A sample briefing for a push day, next to the buttons Connect with Hevy and Try it with sample data.
+LiftBrief: know when to add weight, and when to hold back. A sample briefing for a push day, next to the buttons Connect with Hevy and Try it with sample data.
