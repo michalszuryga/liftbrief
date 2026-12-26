@@ -43,7 +43,12 @@ function workout(daysAgo: number, done: Record<string, Done>, extra: Partial<Hev
   };
 }
 
-function open(planned: Record<string, S[]>, workouts: HevyWorkout[], notes: Record<string, string> = {}) {
+function open(
+  planned: Record<string, S[]>,
+  workouts: HevyWorkout[],
+  notes: Record<string, string> = {},
+  countOtherGyms = false
+) {
   const routine: HevyRoutine = {
     id: "r1",
     title: "Leg Day",
@@ -93,6 +98,7 @@ function open(planned: Record<string, S[]>, workouts: HevyWorkout[], notes: Reco
     recentWorkouts: workouts,
     pinnedNotes: [],
     configs: {},
+    countOtherGyms,
     unit: "kg",
     nowMs: NOW,
   });
@@ -234,14 +240,50 @@ describe("other equipment", () => {
   });
   const home = workout(14, { push: { sets: tens(36) }, row: { sets: tens(38) } });
 
-  it("holds machines, shows the usual numbers, and leaves free weights alone", () => {
+  it("goes back to the usual machine after a note, and leaves free weights alone", () => {
     const { cards, briefing } = open({ push: tens(45), row: tens(40) }, [away, home]);
+    expect(cards[0].last?.sets[0].weightKg).toBe(36);
+    expect(cards[0].plan.why).toBe("Last time was at another gym. This builds on your usual 36 kg.");
+    expect(cards[1].last?.sets[0].weightKg).toBe(40);
+    expect(briefing.otherGym).toContain("Triceps Pushdown: last time does not match");
+    expect(briefing.careful).toEqual([]);
+  });
+
+  it("counts that workout when the lifter says so", () => {
+    const { cards, briefing } = open({ push: tens(45) }, [away, home], {}, true);
     expect(cards[0].plan.action).toBe("repeat");
     expect(cards[0].plan.why).toContain("Before that you did 36 kg × 10, 2 weeks ago.");
-    expect(cards[1].plan.action).toBe("add_weight");
-    expect(briefing.careful).toEqual([
-      "Triceps Pushdown: last time on other equipment. Check the weight on your first set.",
-    ]);
+    expect(briefing.otherGym).toContain("but it counts");
+  });
+
+  const pushes = (weights: number[], reps = 10, note?: string) =>
+    weights.map((w, i) =>
+      workout(3 + i * 7, { push: { sets: three({ weight_kg: w, reps: i ? 10 : reps }), note: i ? undefined : note } })
+    );
+  const top = (...args: Parameters<typeof pushes>) => open({ push: tens(40) }, pushes(...args)).sets[0][0][0];
+
+  it("spots a machine that suddenly loads far more", () => {
+    expect(top([70, 40, 40])).toBe(42.5);
+    // Back home: the trip in the middle changes nothing.
+    expect(top([40, 70, 40, 37.5])).toBe(42.5);
+    // Every other week away.
+    expect(top([70, 40, 70, 40, 40])).toBe(42.5);
+    expect(open({ push: tens(40) }, pushes([70, 40, 40]), {}, true).sets[0][0][0]).toBe(72.5);
+  });
+
+  it("does not mistake these for another machine", () => {
+    expect(top([70, 70, 40, 40])).toBe(72.5); // Twice in a row: the new normal.
+    expect(top([50, 40, 40])).toBeGreaterThan(50); // A good jump.
+    expect(top([15, 10, 10])).toBeGreaterThanOrEqual(15); // Small stacks, big steps.
+    expect(top([70, 40])).toBe(72.5); // Too little to compare with.
+    const row = open({ row: tens(40) }, [70, 40, 40].map((w, i) => workout(3 + i * 7, { row: { sets: tens(w) } })));
+    expect(row.sets[0][0][0]).toBeGreaterThan(70);
+  });
+
+  it("still hears about pain from the other gym", () => {
+    const { cards, sets } = open({ push: tens(40) }, pushes([70, 40, 40], 10, "Elbow hurts"));
+    expect(cards[0].signal).toMatchObject({ kind: "pain", area: "elbow", daysAgo: 3 });
+    expect(sets[0][0]).toEqual([40, 10]);
   });
 });
 

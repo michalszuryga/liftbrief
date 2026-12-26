@@ -21,6 +21,8 @@ export interface Briefing {
   /** The lifter wrote about chest pain. No app should plan around that. */
   seeDoctor: boolean;
   last: string | null;
+  /** Machines last used at another gym, where the same number means another load. */
+  otherGym: string | null;
   warmup: string[];
 }
 
@@ -135,6 +137,7 @@ const workingSets = (w: HevyWorkout) =>
 
 /** 1 better, -1 worse, 0 the same, null when the two do not compare. */
 function compare(card: BriefCard, now: HevyWorkout, then: HevyWorkout): number | null {
+  if ([now.id, then.id].some((id) => card.oddWorkoutIds.includes(id))) return null;
   const setsOf = (w: HevyWorkout) =>
     w.exercises
       .filter((e) => e.exercise_template_id === card.templateId)
@@ -281,6 +284,16 @@ function lastTime(
   return same.length > 0 ? `${line} Same numbers as the time before.` : line;
 }
 
+function otherGymLine(cards: BriefCard[], names: (title: string) => string): string | null {
+  const away = cards.filter((c) => c.odd);
+  if (away.length === 0) return null;
+  const titles = unique(away.map((c) => names(c.title)));
+  const who = titles.length > 3 ? `${titles.length} exercises` : list(titles);
+  return away.some((c) => c.oddWorkoutIds.length > 0)
+    ? `${who}: last time does not match your usual machine, so it is left out. Today builds on your usual numbers.`
+    : `${who}: last time does not match your usual machine, but it counts. Check the weight on your first set.`;
+}
+
 /** "Leg Press (Machine)" reads as "Leg Press" when nothing else today has that name. */
 function shortNames(cards: BriefCard[]): (title: string) => string {
   const base = (title: string) => title.replace(/\s*\([^)]*\)$/, "") || title;
@@ -304,6 +317,7 @@ export function buildBriefing(params: {
     careful: carefulLines(cards, names),
     seeDoctor: cards.some((c) => c.signal && mentionsChestPain(c.signal.note)),
     last: lastTime(source, cards, names, recentWorkouts, nowMs),
+    otherGym: otherGymLine(cards, names),
     // Pinned to one exercise in Hevy, so it moves when the order changes.
     warmup: cleanNotes(source.exercises.flatMap((e) => e.notes))
       .filter(isWarmupNote)

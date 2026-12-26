@@ -78,6 +78,8 @@ export function Workspace(props: WorkspaceProps) {
   /** What the sheet was opened with. Loading changes the routine underneath it. */
   const [frozen, setFrozen] = useState<LoadItem[]>([]);
   const [withNote, setWithNote] = useState(true);
+  /** Not remembered on purpose: counting one trip must not count the next one. */
+  const [countOtherGyms, setCountOtherGyms] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
 
@@ -138,11 +140,12 @@ export function Workspace(props: WorkspaceProps) {
             pinnedNotes: data.pinnedNotes,
             configs: props.configs,
             customWeights: props.customWeights,
+            countOtherGyms,
             unit,
             nowMs,
           })
         : [],
-    [source, ready, history, data, props.configs, props.customWeights, unit, nowMs]
+    [source, ready, history, data, props.configs, props.customWeights, countOtherGyms, unit, nowMs]
   );
 
   const isNewRoutine = source?.kind === "workout";
@@ -167,6 +170,7 @@ export function Workspace(props: WorkspaceProps) {
 
   function pick(id: string) {
     setPickedId(id);
+    setCountOtherGyms(false);
     if (listOpen && !window.matchMedia("(min-width: 1024px)").matches) {
       window.history.pushState({ ...window.history.state, [PLAN_STATE]: true }, "");
     }
@@ -352,6 +356,10 @@ export function Workspace(props: WorkspaceProps) {
                     recentWorkouts: data.recentWorkouts,
                     nowMs,
                   })}
+                  otherGyms={{
+                    ignored: !countOtherGyms,
+                    onChange: (ignored) => setCountOtherGyms(!ignored),
+                  }}
                 />
                 {failedHere.length > 0 && (
                   <p className="mb-6 text-[15px]">

@@ -749,6 +749,8 @@ export interface BuildCardsParams {
   recentWorkouts: HevyWorkout[];
   pinnedNotes: HevyPinnedNote[];
   configs: ExerciseConfigMap;
+  /** Plan from workouts at other gyms too, instead of leaving them out. */
+  countOtherGyms?: boolean;
   /** Weight the lifter dialled in for today, by card key, in their own unit. */
   customWeights?: Record<string, number>;
   unit: WeightUnit;
@@ -875,6 +877,46 @@ function learnedStep(
   return inTwos ? 2 : fallback;
 }
 
+/** A machine that suddenly loads this much more is another machine, not progress. */
+const ODD_JUMP = 1.5;
+/** Small stacks move in big steps: 5 to 7.5 kg is an ordinary jump. */
+const ODD_JUMP_KG = 10;
+
+/**
+ * The same stack can feel twice as light in another gym. One such workout must not
+ * set the next target. Two in a row do: then it is simply the lifter's new machine.
+ * A note such as "hotel gym" settles it whatever the numbers say.
+ */
+export function splitOddSessions(
+  sessions: PastSession[],
+  noted: (s: PastSession) => boolean = () => false
+): { usual: PastSession[]; odd: PastSession[] } {
+  const best = (s: PastSession) => {
+    const weight = topWeight(s, "weight", "kg");
+    return { weight, reps: Math.max(0, ...topReps(s, "weight", "kg")) };
+  };
+  const usual: PastSession[] = [];
+  const odd: PastSession[] = [];
+  for (let i = sessions.length - 1; i >= 0; i--) {
+    const now = best(sessions[i]);
+    const before = usual.slice(0, 2).map(best);
+    const weight = Math.max(...before.map((b) => b.weight));
+    const reps = Math.max(...before.map((b) => b.reps));
+    const jumped = (w: number) => w >= weight * ODD_JUMP && w - weight >= ODD_JUMP_KG;
+    const newer = i > 0 && !noted(sessions[i - 1]) ? best(sessions[i - 1]).weight : 0;
+    const isOdd =
+      noted(sessions[i]) ||
+      (before.length === 2 &&
+        weight > 0 &&
+        jumped(now.weight) &&
+        // Far fewer reps: a heavy day, where more weight is expected.
+        now.reps * 2 > reps &&
+        !jumped(newer));
+    (isOdd ? odd : usual).unshift(sessions[i]);
+  }
+  return usual.length > 0 ? { usual, odd } : { usual: sessions, odd: [] };
+}
+
 export function buildCards(params: BuildCardsParams): BriefCard[] {
   const { source, recentWorkouts, pinnedNotes, configs, unit, nowMs } = params;
   const everPinned = new Set(
@@ -898,10 +940,36 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
     const history = params.historyByTemplate[ex.templateId] ?? [];
     const offset = used.get(ex.templateId) ?? 0;
     used.set(ex.templateId, offset + ex.plannedSets.length);
-    const sessions = pastSessions(ex.templateId, history, nowMs).map((s) =>
+    const logged = pastSessions(ex.templateId, history, nowMs).map((s) =>
       s.sets.length > offset ? { ...s, sets: s.sets.slice(offset) } : s
     );
+    // Free weights weigh the same everywhere. Stacks and machines do not.
+    const isMachine = ["machine", "other"].includes(template?.equipment ?? "machine");
+    const pinned = cleanNotes([
+      ...pinnedNotes
+        .filter((n) => n.exercise_template_id === ex.templateId)
+        .map((n) => n.content),
+      ...ex.notes,
+    ]);
+    // Hevy copies pinned notes into each workout; only new text is news.
+    const pinnedKeys = new Set(pinned.map((n) => n.toLowerCase()));
+    const gymNote = (id: string) => {
+      const w = recentWorkouts.find((x) => x.id === id);
+      return (
+        [...notesFromWorkout(w, ex.templateId), ...cleanNotes([w?.description])].find(
+          (n) => !pinnedKeys.has(n.toLowerCase()) && mentionsOtherGym(n)
+        ) ?? null
+      );
+    };
+    const split =
+      template && isMachine && kindOf(template, ex.title, logged[0]?.sets ?? []) === "weight"
+        ? splitOddSessions(logged, (s) => gymNote(s.workoutId) !== null)
+        : { usual: logged, odd: [] };
+    const sessions = params.countOtherGyms ? logged : split.usual;
+    const odd = split.odd.includes(logged[0]) ? logged[0] : null;
     const latest = sessions[0] ?? null;
+    /** What the lifter last wrote and when, even if the weights do not count. */
+    const newest = logged[0] ?? null;
 
     const allPast = sessions.slice(0, 5).flatMap((s) => s.sets);
     const kind = kindOf(template, ex.title, latest ? latest.sets : allPast);
@@ -913,52 +981,41 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
     const config = configs[configKey(source, ex.templateId)] ?? {};
     const ranges = resolveRanges(planned, config.range, latest, kind, unit);
 
-    const latestWorkout = latest
-      ? recentWorkouts.find((w) => w.id === latest.workoutId)
+    const latestWorkout = newest
+      ? recentWorkouts.find((w) => w.id === newest.workoutId)
       : undefined;
-    const pinned = cleanNotes([
-      ...pinnedNotes
-        .filter((n) => n.exercise_template_id === ex.templateId)
-        .map((n) => n.content),
-      ...ex.notes,
-    ]);
-    // Hevy copies pinned notes into each workout; only new text is news.
-    const pinnedKeys = new Set(pinned.map((n) => n.toLowerCase()));
     const fresh = notesFromWorkout(latestWorkout, ex.templateId).filter(
       (n) => !pinnedKeys.has(n.toLowerCase())
     );
     const painNote =
-      latest && latest.daysAgo <= PAIN_NOTE_DAYS
+      newest && newest.daysAgo <= PAIN_NOTE_DAYS
         ? fresh.find(mentionsPain) ?? null
         : null;
     const areaPain =
-      latest && !painNote
+      newest && !painNote
         ? reports.find(
             (r) =>
               r.templateId !== ex.templateId &&
               // Done again since then without a complaint: this one is fine.
-              Date.parse(latest.startTime) <= r.startMs &&
+              Date.parse(newest.startTime) <= r.startMs &&
               AREA_MUSCLES[r.area].includes(template?.primary_muscle_group ?? "")
           ) ?? null
         : null;
-    // Free weights weigh the same everywhere. Stacks and machines do not.
-    const isMachine = ["machine", "other"].includes(template?.equipment ?? "machine");
-    const gymNote = (w: HevyWorkout | undefined) =>
-      [...notesFromWorkout(w, ex.templateId), ...cleanNotes([w?.description])].find(
-        (n) => !pinnedKeys.has(n.toLowerCase()) && mentionsOtherGym(n)
-      ) ?? null;
+    const leftOut = odd !== null && !params.countOtherGyms;
     const otherGym =
-      kind === "weight" && isMachine && !painNote && !areaPain ? gymNote(latestWorkout) : null;
+      kind === "weight" && isMachine && !leftOut && !painNote && !areaPain && newest
+        ? gymNote(newest.workoutId)
+        : null;
 
     let signal: NoteSignal | null = null;
     let hold: string | null = null;
-    if (painNote && latest) {
+    if (painNote && newest) {
       signal = {
         kind: "pain",
         note: painNote,
         exerciseTitle: ex.title,
         area: painArea(painNote),
-        daysAgo: latest.daysAgo,
+        daysAgo: newest.daysAgo,
       };
       hold = `Last time you wrote ${quote(painNote)}. Nothing goes up today.`;
     } else if (areaPain) {
@@ -977,7 +1034,7 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       };
       const usual = sessions
         .slice(1)
-        .find((s) => !gymNote(recentWorkouts.find((w) => w.id === s.workoutId)));
+        .find((s) => !gymNote(s.workoutId));
       hold = `Last time was on other equipment, so nothing goes up yet.${
         usual ? ` Before that you did ${loadLine(usual, kind, unit)}, ${formatDaysAgo(usual.daysAgo)}.` : ""
       }`;
@@ -995,6 +1052,8 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       hasCustomConfig: Boolean(config.range || config.step),
       plannedSets: ex.plannedSets,
       signal,
+      odd,
+      oddWorkoutIds: params.countOtherGyms ? [] : split.odd.map((s) => s.workoutId),
       setupNotes: [...pinned, ...fresh].filter((n) => n !== painNote && !isWarmupNote(n)),
     };
 
@@ -1084,6 +1143,16 @@ export function buildCards(params: BuildCardsParams): BriefCard[] {
       plan = planDuration(input);
     } else {
       plan = planReps(input);
+    }
+
+    if (odd && leftOut && !hold) {
+      const usual = `${formatNumber(toUnit(topWeight(ref, kind, unit), unit))} ${unit}`;
+      plan = {
+        ...plan,
+        why: gymNote(odd.workoutId)
+          ? `Last time was at another gym. This builds on your usual ${usual}.`
+          : `Last time was much heavier than usual, probably on another machine. This builds on your ${usual}.`,
+      };
     }
 
     const custom = params.customWeights?.[ex.key];

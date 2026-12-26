@@ -270,6 +270,10 @@ export interface BriefCard {
   lastIsElsewhere: boolean;
   /** Newer session that was ignored because it used a different rep range. */
   skipped: PastSession | null;
+  /** The newest session, when a note or its weight says it was at another gym. */
+  odd: PastSession | null;
+  /** Every workout left out for that reason, so they are not compared either. */
+  oddWorkoutIds: string[];
   plan: ExercisePlan;
   /** Why the lifter's own words hold this one back, if they do. */
   signal: NoteSignal | null;

@@ -60,7 +60,7 @@ export function mentionsChestPain(note: string): boolean {
 }
 
 const OTHER_GYM =
-  /(?<!\p{L})((different|another|other|new|travel|hotel|away|friend'?s) (gym|machine|cable|stack|equipment)|(inn(a|ej|ą|y|ym|e)|now(a|ej|ą|y|ym)|obc(a|ej)) (typ(ie)? )?(si[lł]owni\p{L}*|maszyn\p{L}*|wyci[aą]g\p{L}*|sprz[eę]t\p{L}*)|si[lł]owni\p{L}* wyjazdow\p{L}*|wyjazdow\p{L}* si[lł]owni\p{L}*|otr[oa] (gimnasio|m[aá]quina))(?!\p{L})/iu;
+  /(?<!\p{L})((different|another|other|new|travel|hotel|away|friend'?s) (gym|machine|cable|stack|equipment)|(inn(a|ej|ą|y|ym|e)|now(a|ej|ą|y|ym)|obc(a|ej)) (typ(ie)? )?(si[lł]owni\p{L}*|maszyn\p{L}*|wyci[aą]g\p{L}*|sprz[eę]t\p{L}*)|si[lł]owni\p{L}* wyjazdow\p{L}*|wyjazdow\p{L}* si[lł]owni\p{L}*|(na )?wyje[zź]dzie|(w )?delegacj\p{L}*|otr[oa] (gimnasio|m[aá]quina))(?!\p{L})/iu;
 
 /** The numbers came from equipment that may be loaded or built differently. */
 export function mentionsOtherGym(note: string): boolean {

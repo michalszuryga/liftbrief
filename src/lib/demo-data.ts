@@ -260,7 +260,8 @@ const kgWorkouts = [
     { ex: EX.ohp, sets: [[42.5, 10], [42.5, 9], [42.5, 9]] },
     { ex: EX.incline, sets: [[32.5, 10], [32.5, 10], [32.5, 10]], note: "Right shoulder hurt a bit on the last set." },
     { ex: EX.raise, sets: [[10, 14], [10, 13], [10, 13]] },
-    { ex: EX.pushdown, sets: [[27.5, 12], [27.5, 12], [27.5, 11]] },
+    // The same exercise on a stack that feels much lighter, in another gym.
+    { ex: EX.pushdown, sets: [[45, 12], [45, 12], [45, 11]] },
   ]),
   workout("kg", "w4", "Upper B", "upper-b", 10, [
     { ex: EX.bench, sets: [[90, 8], [90, 8], [90, 8]] },
@@ -278,7 +279,14 @@ const kgWorkouts = [
     { ex: EX.ohp, sets: [[42.5, 9], [42.5, 9], [42.5, 8]] },
     { ex: EX.incline, sets: [[32.5, 10], [32.5, 9], [32.5, 9]] },
     { ex: EX.raise, sets: [[10, 13], [10, 13], [10, 12]] },
-    { ex: EX.pushdown, sets: [[27.5, 12], [27.5, 11], [27.5, 10]] },
+    { ex: EX.pushdown, sets: [[27.5, 12], [27.5, 12], [27.5, 11]] },
+  ]),
+  workout("kg", "w7", "Push Day A", "push-a", 21, [
+    { ex: EX.bench, sets: [[85, 8], [85, 8], [85, 8]] },
+    { ex: EX.ohp, sets: [[42.5, 8], [42.5, 8], [42.5, 8]] },
+    { ex: EX.incline, sets: [[30, 10], [30, 10], [30, 10]] },
+    { ex: EX.raise, sets: [[10, 12], [10, 12], [10, 12]] },
+    { ex: EX.pushdown, sets: [[27.5, 11], [27.5, 11], [27.5, 10]] },
   ]),
 ];
 

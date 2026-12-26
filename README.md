@@ -42,7 +42,7 @@ Fixed rules, no AI. The same log always gives the same plan.
 | All reps done, but at RPE 9.5 or higher | The same once more, then up |
 | Your last workout has a note about pain | The same again, and it quotes your note |
 | You noted pain in a body part on another exercise | No increase on exercises that load the same area, until you do them again without a note |
-| You noted a different gym or machine | No increase yet, and it shows what you did on your usual one |
+| A note about another gym, or a machine that suddenly loads at least 1.5 times and 10 kg more | That workout is left out and today builds on your usual machine. One switch counts it again |
 | You changed the routine to another rep range | An estimate from your last sets, on the safe side |
 | Lighter and fewer reps than usual | Builds on that day instead of jumping back |
 | You cut a sore exercise short | No increase, and it reminds you how many sets you did |
@@ -56,6 +56,10 @@ Fixed rules, no AI. The same log always gives the same plan.
 The weight step follows the jumps you have made before on that exercise. Notes are read in English, Polish and Spanish, by word lists, so an unusual phrase can be missed.
 
 You can change the weight, rep range and weight step for each exercise.
+
+### Training away from home
+
+The same machine can feel twice as light in another gym. When I travel, that turns into a record I cannot repeat at home, and a target that would be too heavy. LiftBrief leaves such workouts out of the plan and tells you so in the briefing, with a switch to count them if the jump was real. Barbells and dumbbells always count, because they weigh the same everywhere. It does not change your workouts or records in Hevy.
 
 ## What it will not do
 
